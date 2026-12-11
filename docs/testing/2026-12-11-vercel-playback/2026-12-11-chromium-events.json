@@ -1,0 +1,632 @@
+{
+  "created": "2026-12-11T18:22:39.123Z",
+  "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36",
+  "secureContext": true,
+  "events": [
+    {
+      "at": "2026-12-11T18:22:11.415Z",
+      "event": "download-verification",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "verified": 0,
+      "expected": 6
+    },
+    {
+      "at": "2026-12-11T18:22:12.030Z",
+      "event": "session-open",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+    },
+    {
+      "at": "2026-12-11T18:22:12.131Z",
+      "event": "load-track",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "source": "network"
+    },
+    {
+      "at": "2026-12-11T18:22:12.137Z",
+      "event": "waiting",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:12.272Z",
+      "event": "playing",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:12.272Z",
+      "event": "play-request-succeeded",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:12.504Z",
+      "event": "progress",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0.183668,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:12.673Z",
+      "event": "screen-discussion",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0.352723,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:12.706Z",
+      "event": "screen-reader",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0.385844,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:16.338Z",
+      "event": "pause",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:16.339Z",
+      "event": "ended",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:16.339Z",
+      "event": "load-track",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "source": "network"
+    },
+    {
+      "at": "2026-12-11T18:22:16.341Z",
+      "event": "waiting",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:16.478Z",
+      "event": "playing",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:16.478Z",
+      "event": "play-request-succeeded",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:17.536Z",
+      "event": "progress",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 1.010377,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:20.543Z",
+      "event": "pause",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:20.543Z",
+      "event": "ended",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:20.543Z",
+      "event": "load-track",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "source": "network"
+    },
+    {
+      "at": "2026-12-11T18:22:20.546Z",
+      "event": "waiting",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:20.692Z",
+      "event": "playing",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:20.692Z",
+      "event": "play-request-succeeded",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:22.801Z",
+      "event": "progress",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 2.06242,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:24.756Z",
+      "event": "pause",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:24.756Z",
+      "event": "ended",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:24.756Z",
+      "event": "run-completed",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:24.806Z",
+      "event": "load-track",
+      "chapter": 1,
+      "mode": "long",
+      "time": 4,
+      "visibility": "visible",
+      "source": "network"
+    },
+    {
+      "at": "2026-12-11T18:22:24.821Z",
+      "event": "waiting",
+      "chapter": 1,
+      "mode": "long",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.024Z",
+      "event": "playing",
+      "chapter": 1,
+      "mode": "long",
+      "time": 0.001484,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.024Z",
+      "event": "play-request-succeeded",
+      "chapter": 1,
+      "mode": "long",
+      "time": 0.00186,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.206Z",
+      "event": "seeking",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.206Z",
+      "event": "waiting",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.206Z",
+      "event": "pause",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.252Z",
+      "event": "visibility-change",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "hidden"
+    },
+    {
+      "at": "2026-12-11T18:22:25.395Z",
+      "event": "download-verification",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "verified": 0,
+      "expected": 6
+    },
+    {
+      "at": "2026-12-11T18:22:25.396Z",
+      "event": "session-open",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+    },
+    {
+      "at": "2026-12-11T18:22:25.440Z",
+      "event": "load-track",
+      "chapter": 1,
+      "mode": "long",
+      "time": 0,
+      "visibility": "visible",
+      "source": "network"
+    },
+    {
+      "at": "2026-12-11T18:22:25.456Z",
+      "event": "waiting",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.456Z",
+      "event": "progress",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.456Z",
+      "event": "pause",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.456Z",
+      "event": "play-failed",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible",
+      "error": "AbortError: The play() request was interrupted by a call to pause(). https://goo.gl/LdLk22"
+    },
+    {
+      "at": "2026-12-11T18:22:25.551Z",
+      "event": "seeking",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:25.618Z",
+      "event": "seeked",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.477Z",
+      "event": "download-verification",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible",
+      "verified": 6,
+      "expected": 6
+    },
+    {
+      "at": "2026-12-11T18:22:26.490Z",
+      "event": "offline",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.498Z",
+      "event": "online",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.501Z",
+      "event": "visibility-change",
+      "chapter": 1,
+      "mode": "long",
+      "time": 123,
+      "visibility": "hidden"
+    },
+    {
+      "at": "2026-12-11T18:22:26.602Z",
+      "event": "download-verification",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "verified": 6,
+      "expected": 6
+    },
+    {
+      "at": "2026-12-11T18:22:26.604Z",
+      "event": "session-open",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/151.0.7922.34 Safari/537.36"
+    },
+    {
+      "at": "2026-12-11T18:22:26.626Z",
+      "event": "source-selection",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "downloads": true
+    },
+    {
+      "at": "2026-12-11T18:22:26.674Z",
+      "event": "load-track",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible",
+      "source": "download"
+    },
+    {
+      "at": "2026-12-11T18:22:26.689Z",
+      "event": "waiting",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.693Z",
+      "event": "playing",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.693Z",
+      "event": "play-request-succeeded",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:26.957Z",
+      "event": "progress",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 0.216669,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:30.758Z",
+      "event": "pause",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:30.758Z",
+      "event": "ended",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:30.758Z",
+      "event": "load-track",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "source": "download"
+    },
+    {
+      "at": "2026-12-11T18:22:30.761Z",
+      "event": "waiting",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:30.764Z",
+      "event": "playing",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0.000172,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:30.764Z",
+      "event": "play-request-succeeded",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 0.000243,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:32.083Z",
+      "event": "progress",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 1.271983,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:34.828Z",
+      "event": "pause",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:34.828Z",
+      "event": "ended",
+      "chapter": 2,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:34.828Z",
+      "event": "load-track",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "source": "download"
+    },
+    {
+      "at": "2026-12-11T18:22:34.831Z",
+      "event": "waiting",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:34.835Z",
+      "event": "playing",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:34.835Z",
+      "event": "play-request-succeeded",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 0,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:37.223Z",
+      "event": "progress",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 2.341331,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:38.899Z",
+      "event": "pause",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:38.899Z",
+      "event": "ended",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:38.899Z",
+      "event": "run-completed",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible"
+    },
+    {
+      "at": "2026-12-11T18:22:39.009Z",
+      "event": "download-verification",
+      "chapter": 3,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "verified": 5,
+      "expected": 6
+    },
+    {
+      "at": "2026-12-11T18:22:39.057Z",
+      "event": "load-track",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "source": "download"
+    },
+    {
+      "at": "2026-12-11T18:22:39.071Z",
+      "event": "play-failed",
+      "chapter": 1,
+      "mode": "quick",
+      "time": 4,
+      "visibility": "visible",
+      "error": "Error: Download missing. Reconnect and repair downloads."
+    }
+  ]
+}

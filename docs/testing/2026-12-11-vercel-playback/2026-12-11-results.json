@@ -1,0 +1,68 @@
+{
+  "created": "2026-12-11",
+  "results": [
+    {
+      "browser": "chromium",
+      "version": "151.0.7922.34",
+      "environment": "Headless Linux desktop",
+      "checks": [
+        {
+          "test": "Playback survives reader/discussion navigation",
+          "status": "PASSED"
+        },
+        {
+          "test": "Three quick chapters finish through two automatic boundaries",
+          "status": "PASSED"
+        },
+        {
+          "test": "Seek/pause position survives reload and resumes",
+          "status": "PASSED"
+        },
+        {
+          "test": "All six downloads pass byte count and SHA-256 verification",
+          "status": "PASSED"
+        },
+        {
+          "test": "Offline page reload and all three downloaded chapters play",
+          "status": "PASSED"
+        },
+        {
+          "test": "Missing download loses Ready status and blocks offline playback without fallback",
+          "status": "PASSED"
+        },
+        {
+          "test": "Evidence export",
+          "status": "PASSED"
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "checks": [
+        {
+          "test": "Browser run",
+          "status": "FAILED",
+          "error": "Error: page.goto: SEC_ERROR_UNKNOWN_ISSUER\nCall log:\n\u001b[2m  - navigating to \"https://jehu-playback-experiment.vercel.app/\", waiting until \"load\"\u001b[22m\n"
+        }
+      ]
+    },
+    {
+      "browser": "webkit",
+      "checks": [
+        {
+          "test": "Browser run",
+          "status": "BLOCKED",
+          "error": "Error: browserType.launch: \n╔══════════════════════════════════════════════════════╗\n║ Host system is missing dependencies to run browsers. ║\n║ Missing libraries:                                   ║\n║     libgtk-4.so.1                                    ║\n║     libgraphene-1.0.so.0                             ║\n║     libharfbuzz-icu.so.0                             ║\n║     libmanette-0.2.so.0                              ║\n║     libhyphen.so.0                                   ║\n║     libGLESv2.so.2                                   ║\n╚══════════════════════════════════════════════════════╝"
+        }
+      ]
+    }
+  ],
+  "physicalDeviceChecks": {
+    "status": "UNTESTED",
+    "required": [
+      "33-minute locked-screen run across two chapter boundaries",
+      "Offline airplane-mode reload on device",
+      "Headphone interruption and lock-screen controls"
+    ]
+  }
+}

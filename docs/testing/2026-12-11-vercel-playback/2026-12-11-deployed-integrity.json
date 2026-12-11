@@ -1,0 +1,25 @@
+{
+  "created": "2026-12-11",
+  "checks": [
+    {
+      "file": "index.html",
+      "status": "PASSED",
+      "sha256": "4cd7fda5261385acd1bee9da8f497b1dce4dedc6eb272643adc43c880005fcf6"
+    },
+    {
+      "file": "app.js",
+      "status": "PASSED",
+      "sha256": "ecce34c1fbb588a814b4cf8135f00714678b05aaa29fa9fd3d513d0ddeb4f3de"
+    },
+    {
+      "file": "sw.js",
+      "status": "PASSED",
+      "sha256": "7c6376bdbcf3257c7a72ff65df481303fce0185b8229d67a01cecf9857d2ecb7"
+    },
+    {
+      "file": "manifest.json",
+      "status": "PASSED",
+      "sha256": "2866c1a4d212a087e3ce214cd8aedfb6cca24fc57a183286bcb70fabcd7d64fa"
+    }
+  ]
+}
