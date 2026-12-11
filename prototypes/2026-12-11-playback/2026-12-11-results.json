@@ -1,0 +1,114 @@
+{
+  "created": "2026-12-11",
+  "results": [
+    {
+      "browser": "chromium",
+      "version": "151.0.7922.34",
+      "environment": "Headless Linux desktop",
+      "checks": [
+        {
+          "test": "Playback survives reader/discussion navigation",
+          "status": "PASSED"
+        },
+        {
+          "test": "Three quick chapters finish through two automatic boundaries",
+          "status": "PASSED"
+        },
+        {
+          "test": "Seek/pause position survives reload and resumes",
+          "status": "PASSED"
+        },
+        {
+          "test": "All six downloads pass byte count and SHA-256 verification",
+          "status": "PASSED"
+        },
+        {
+          "test": "Offline page reload and all three downloaded chapters play",
+          "status": "PASSED"
+        },
+        {
+          "test": "Missing download loses Ready status and blocks offline playback without fallback",
+          "status": "PASSED"
+        },
+        {
+          "test": "Evidence export",
+          "status": "PASSED"
+        }
+      ]
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "environment": "Headless Linux desktop",
+      "checks": [
+        {
+          "test": "Playback survives reader/discussion navigation",
+          "status": "PASSED"
+        },
+        {
+          "test": "Three quick chapters finish through two automatic boundaries",
+          "status": "PASSED"
+        },
+        {
+          "test": "Seek/pause position survives reload and resumes",
+          "status": "PASSED"
+        },
+        {
+          "test": "All six downloads pass byte count and SHA-256 verification",
+          "status": "PASSED"
+        },
+        {
+          "test": "Offline page reload and all three downloaded chapters play",
+          "status": "PASSED"
+        },
+        {
+          "test": "Missing download loses Ready status and blocks offline playback without fallback",
+          "status": "PASSED"
+        },
+        {
+          "test": "Evidence export",
+          "status": "PASSED"
+        }
+      ]
+    },
+    {
+      "browser": "webkit",
+      "checks": [
+        {
+          "test": "Browser run",
+          "status": "BLOCKED",
+          "error": "Error: browserType.launch: \n\u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557\n\u2551 Host system is missing dependencies to run browsers. \u2551\n\u2551 Missing libraries:                                   \u2551\n\u2551     libgtk-4.so.1                                    \u2551\n\u2551     libgraphene-1.0.so.0                             \u2551\n\u2551     libharfbuzz-icu.so.0                             \u2551\n\u2551     libmanette-0.2.so.0                              \u2551\n\u2551     libhyphen.so.0                                   \u2551\n\u2551     libGLESv2.so.2                                   \u2551\n\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255d"
+        }
+      ]
+    }
+  ],
+  "physicalDeviceChecks": {
+    "status": "UNTESTED",
+    "required": [
+      "33-minute locked-screen run across two chapter boundaries",
+      "Offline airplane-mode reload on device",
+      "Headphone interruption and lock-screen controls"
+    ]
+  },
+  "sourceSha256": {
+    "index.html": "4cd7fda5261385acd1bee9da8f497b1dce4dedc6eb272643adc43c880005fcf6",
+    "app.js": "ecce34c1fbb588a814b4cf8135f00714678b05aaa29fa9fd3d513d0ddeb4f3de",
+    "sw.js": "7c6376bdbcf3257c7a72ff65df481303fce0185b8229d67a01cecf9857d2ecb7",
+    "server.cjs": "a66edb8fed72cc4fe4782a19c86ac5a4e086cc76c5bb6b4b3fc31dfa53ebf662",
+    "manifest.json": "2866c1a4d212a087e3ce214cd8aedfb6cca24fc57a183286bcb70fabcd7d64fa"
+  },
+  "serverChecks": [
+    {
+      "test": "Page request",
+      "expected": 200,
+      "actual": 200,
+      "status": "PASSED"
+    },
+    {
+      "test": "Audio bytes 0-99",
+      "expected": "206; 100 bytes",
+      "actual": "206; 100 bytes",
+      "status": "PASSED"
+    }
+  ]
+}

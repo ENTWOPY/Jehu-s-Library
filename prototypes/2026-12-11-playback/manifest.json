@@ -1,0 +1,53 @@
+{
+  "created": "2026-12-11",
+  "tracks": [
+    {
+      "mode": "quick",
+      "title": "Chapter 1",
+      "url": "media/2026-12-11-quick-1.mp3",
+      "duration": 4,
+      "bytes": 16548,
+      "sha256": "5874fa1d86ce9b651ab9b1f555aa867df846ccd000912b2bd06591481fb649b2"
+    },
+    {
+      "mode": "quick",
+      "title": "Chapter 2",
+      "url": "media/2026-12-11-quick-2.mp3",
+      "duration": 4,
+      "bytes": 16548,
+      "sha256": "b76201c306fc7deeaa58f4e7a17e2a8429864406edb98649e481a1c48d3215a0"
+    },
+    {
+      "mode": "quick",
+      "title": "Chapter 3",
+      "url": "media/2026-12-11-quick-3.mp3",
+      "duration": 4,
+      "bytes": 16548,
+      "sha256": "91ca8e3c287570c4780afbe0dfba53650f8e2e28c91a5c821a1a718f118373f9"
+    },
+    {
+      "mode": "long",
+      "title": "Chapter 1",
+      "url": "media/2026-12-11-long-1.mp3",
+      "duration": 660,
+      "bytes": 2640496,
+      "sha256": "c4a554ecf5f1909c05bcec91bd68e75d656f300afb331620f10331a39221be6e"
+    },
+    {
+      "mode": "long",
+      "title": "Chapter 2",
+      "url": "media/2026-12-11-long-2.mp3",
+      "duration": 660,
+      "bytes": 2640496,
+      "sha256": "a2991fcab22d34112f7c79d7f2fedf2dbcb244c3b548d1853716878749318e81"
+    },
+    {
+      "mode": "long",
+      "title": "Chapter 3",
+      "url": "media/2026-12-11-long-3.mp3",
+      "duration": 660,
+      "bytes": 2640496,
+      "sha256": "f16b70c12e18f183a67be1d469a3d0ab070d9df0dbdcc79e37239fa09974ef34"
+    }
+  ]
+}
