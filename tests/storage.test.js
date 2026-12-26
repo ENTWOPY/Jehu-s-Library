@@ -44,6 +44,32 @@ for (const engine of [chromium, firefox]) {
       })
     })
 
+    await t.test('New originals use WebKit-compatible bytes and older saved files remain readable', async () => {
+      const result = await page.evaluate(async () => {
+        const db = await import('/storage.js')
+        const [book] = await db.listBooks()
+        const original = await db.getBook(book.id)
+        const compatible = await new Promise((resolve, reject) => {
+          const open = indexedDB.open('jehu-library')
+          open.onerror = () => reject(open.error)
+          open.onsuccess = () => {
+            const tx = open.result.transaction('contents', 'readwrite')
+            const store = tx.objectStore('contents')
+            const lookup = store.get(book.id)
+            lookup.onsuccess = () => store.put({ id: book.id, sections: original.sections, blob: original.blob })
+            tx.oncomplete = () => {
+              open.result.close()
+              resolve(lookup.result.bytes instanceof ArrayBuffer && !lookup.result.blob)
+            }
+            tx.onabort = () => reject(tx.error)
+          }
+        })
+        const legacy = await db.getBook(book.id)
+        return { compatible, source: await legacy.blob.text(), format: legacy.blob.type }
+      })
+      assert.deepEqual(result, { compatible: true, source: 'abc', format: 'text/markdown' })
+    })
+
     await t.test('Progress and bookmarks survive concurrent updates, duplicate import and reload', async () => {
       await page.evaluate(async () => {
         const db = await import('/storage.js')

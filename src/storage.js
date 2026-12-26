@@ -124,7 +124,11 @@ export async function getBook(id) {
       if (!row) return finish(null)
       read(data.get(id), payload => {
         if (!payload) throw new Error('Book data is missing. Restore your backup.')
-        finish({ ...visible(row), blob: payload.blob, sections: payload.sections })
+        // Older saves used Blob. Rebuild new originals from bytes for WebKit
+        // profiles that permit IndexedDB but reject file-backed Blob records.
+        const type = row.format === 'PDF' ? 'application/pdf' : 'text/markdown'
+        const blob = payload.blob ?? new Blob([payload.bytes], { type })
+        finish({ ...visible(row), blob, sections: payload.sections })
       })
     })
   })
@@ -159,9 +163,8 @@ export async function addBook(file, parsed, extras = {}) {
   return transact([META, DATA], 'readwrite', (meta, data, read, finish) => {
     read(meta.get(id), existing => {
       if (existing) return finish({ book: visible(existing), duplicate: true })
-      const blob = new Blob([bytes], { type: row.format === 'PDF' ? 'application/pdf' : 'text/markdown' })
       meta.add(row)
-      data.add({ id, blob, sections: parsed.sections })
+      data.add({ id, bytes, sections: parsed.sections })
       finish({ book: visible(row), duplicate: false })
     })
   })
