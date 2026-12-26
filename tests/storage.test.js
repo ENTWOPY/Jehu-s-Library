@@ -165,7 +165,10 @@ for (const engine of [chromium, firefox]) {
         const parsed = { format: 'MD', sections: [{ blocks: [{ type: 'p', text: 'sample' }] }] }
         await db.addBook(new File(['sample'], 'small.md'), parsed)
         const before = await db.listBooks()
-        const file = new File([new Uint8Array(2000000)], 'large.md')
+        // Chromium can compress repeated zero bytes below the imposed quota.
+        const bytes = new Uint8Array(2000000)
+        for (let i = 0; i < bytes.length; i += 65536) crypto.getRandomValues(bytes.subarray(i, i + 65536))
+        const file = new File([bytes], 'large.md')
         let message
         try {
           await db.addBook(file, parsed)
