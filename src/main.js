@@ -1,0 +1,231 @@
+// Created 2026-12-26. Local library and file management.
+import './styles.css'
+import { $, escape as esc, icon, button, toast, modal, close, showError, download, pref, remember } from './ui.js'
+import { parseBook, validateFile } from './books.js'
+import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook } from './storage.js'
+import { createBackup, restoreBackup } from './backup.js'
+import { samples } from './samples.js'
+import { read, leave } from './reader.js'
+
+if(import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(()=>toast('Offline access is unavailable in this browser.'))
+}
+const app=$('#app')
+let books=[], sampleIds=[], bookmarks=false, sampleMode=false, query='', sorting='recent'
+let grid=pref('view','grid')!=='list'
+let busy=false
+function sampleFile(item) {
+  return new File([item.md], item.title+'.md',{type:'text/markdown'})
+}
+const sampleHashes=Promise.all(samples.map(item=>hashFile(sampleFile(item)))).catch(()=>[])
+const size=b=>b<1048576 ? Math.max(1,Math.round(b/1024))+' KB' : (b/1048576).toFixed(1)+' MB'
+const add='<button class="primary add">'+icon('Plus',21)+' Add books</button>'
+function header() {
+  return '<header><div class="wrap row topbar">'+
+    '<a href="#" id="home"><img src="/icon.svg" width="38" height="38" alt="">Jehu’s Library</a>'+
+    '<nav class="row"><button id="library" class="'+(!bookmarks?'active':'')+'">'+icon('Library')+'Library</button>'+
+    '<button id="bookmarks" class="'+(bookmarks?'active':'')+'">'+icon('Bookmark')+'Bookmarks</button></nav>'+
+    '<div class="row actions"><button id="backup" title="Backup and restore" aria-label="Backup and restore">'+icon('HardDrive',20)+'<span>Backup</span></button>'+
+    (bookmarks || books.some(b=>b.lastRead && b.progress<100) ? add:'')+'</div></div></header>'
+}
+function hero() {
+  const last=books.filter(b=>b.lastRead && b.progress<100).sort((a,b)=>b.lastRead-a.lastRead)[0]
+  const title=last ? last.title : 'Your reading room'
+  return '<div class="hero">'+
+    '<div class="intro">'+(last?'<small>'+icon('BookOpen',16)+' Continue reading</small>':'')+
+    '<h1>'+esc(title)+'</h1>'+
+    (last?'<p>'+esc(last.author || last.format)+' &nbsp; · &nbsp; '+Math.floor(last.progress)+'% read</p>'+
+      '<button class="primary" id="resume" data-id="'+last.id+'">Resume reading '+icon('ArrowRight',18)+'</button>'
+      :'<p>Read or listen to your books, right in your browser.</p><div class="row">'+add+'<span class="hint">PDF or Markdown</span></div>')+
+    '</div></div>'
+}
+function collection() {
+  if (bookmarks) return books.flatMap(b=>b.bookmarks.map(mark=>({...b, mark})))
+  const saved=books.filter(b=>!sampleIds.includes(b.id))
+  if(!sampleMode && saved.length) return books
+  return samples.map((s,i)=>books.find(b=>b.id===sampleIds[i]) || {...s,id:'sample'+i,sample:i,format:'MD',addedAt:0})
+}
+function card(b) {
+  if(bookmarks) {
+    return '<button class="saved" data-id="'+b.id+'" data-section="'+b.mark.section+'" data-block="'+b.mark.block+'">'+icon('Bookmark',22)+
+      '<span><strong>'+esc(b.title)+'</strong><span>'+esc(b.mark.label)+'</span></span>'+icon('ChevronRight')+'</button>'
+  }
+  const index=b.sample ?? sampleIds.indexOf(b.id)
+  const art=index>=0 ? index : parseInt(b.id.slice(0,2),16)%4
+  const subtitle=index>=0 ? 'Sample essay' : b.format==='PDF'?'PDF':'Markdown'
+  return '<article class="book" data-id="'+b.id+'"><button class="open" aria-label="Open '+esc(b.title)+'">'+
+    '<span class="cover art'+art+'"><span class="cover-title">'+esc(b.title)+'</span></span>'+
+    '<span class="caption"><span class="title">'+esc(b.title)+'</span>'+
+    '<span class="details">'+esc(b.author || subtitle)+(b.lastRead?' · '+Math.floor(b.progress)+'%':'')+'</span></span></button>'+
+    (b.sample===undefined?'<button class="square more" title="Book options" aria-label="Options for '+esc(b.title)+'">'+icon('Ellipsis',21)+'</button>':'')+'</article>'
+}
+function showBooks(){
+  const all=collection(), q=query.toLowerCase().trim()
+  const items=all.filter(b=>[b.title,b.author,b.mark?.label,b.fileName,b.format].some(s=>s?.toLowerCase().includes(q)))
+  if(sorting==='title') items.sort((a,b)=>a.title.localeCompare(b.title))
+  if(sorting==='new') items.sort((a,b)=>b.addedAt-a.addedAt)
+  $('#count').textContent=items.length
+  const shelf=$('#shelf')
+  shelf.className=bookmarks?'marks':grid?'grid':'list'
+  shelf.innerHTML=items.length?items.map(card).join(''):'<div class="empty">'+icon(q?'Search':'Bookmark',32)+'<h2>'+
+    (q?'No matches':'No bookmarks yet')+'</h2><p>'+(q?'Try a different search.':'Open a book and tap the bookmark to save your place.')+'</p></div>'
+  shelf.onclick=e=>{
+    const el=e.target.closest('[data-id]')
+    if(!el) return
+    const {id,section,block}=el.dataset
+    if(e.target.closest('.more')) return options(books.find(b=>b.id===id))
+    if(id.startsWith('sample')) return openSample(samples[Number(id.slice(6))])
+    openBook(id,section!==undefined?{section:+section,block:+block}:undefined)
+  }
+}
+function paint() {
+  document.title='Jehu’s Library'
+  const imported=books.some(b=>!sampleIds.includes(b.id))
+  const title=bookmarks?'Bookmarks':sampleMode||!imported?'Sample books':'My books'
+  app.innerHTML=header()+'<main class="wrap">'+(bookmarks?'':hero())+
+    '<div class="toolbar row spread"><h2>'+title+' <span id="count"></span></h2>'+
+    '<div class="row tools"><label class="search">'+icon('Search',18)+'<input id="search" type="search" placeholder="Search '+(bookmarks?'bookmarks':'books')+'" aria-label="Search '+(bookmarks?'bookmarks':'books')+'" value="'+esc(query)+'"></label>'+
+    '<label class="sort" title="Sort books">'+icon('ArrowUpDown',19)+'<select id="sort" aria-label="Sort books"><option value="recent">Recent</option><option value="title">Title A to Z</option><option value="new">Newest first</option></select></label>'+
+    (bookmarks?'':'<div class="view row">'+button('grid','LayoutGrid','Grid view','aria-pressed="'+grid+'"')+button('list','List','List view','aria-pressed="'+!grid+'"')+'</div>')+
+    '</div></div><section id="shelf" aria-label="'+title+'"></section>'+
+    '<footer class="row spread"><span>'+icon('LockKeyhole',15)+' Saved in this browser only</span><span id="offline"></span>'+
+    (imported&&!bookmarks?'<button id="samples">'+(sampleMode?'My books':'Sample books')+'</button>':'')+'</footer></main>'
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
+    navigator.serviceWorker.ready.then(()=>{ if($('#offline'))$('#offline').textContent='Ready for offline reading' })
+  }
+  const select=next=>{bookmarks=next;sampleMode=false;query='';paint();scrollTo(0,0)}
+  $('#home').onclick=e=>{e.preventDefault();select(false)}
+  $('#library').onclick=()=>select(false)
+  $('#bookmarks').onclick=()=>select(true)
+  if($('#samples')) $('#samples').onclick=()=>{sampleMode=!sampleMode;query='';paint()}
+  if($('#resume')) $('#resume').onclick=e=>openBook(e.currentTarget.dataset.id)
+  $('#backup').onclick=backupMenu
+  document.querySelectorAll('.add').forEach(b=>b.onclick=()=>$('#files').click())
+  $('#search').oninput=e=>{query=e.target.value;showBooks()}
+  $('#sort').value=sorting
+  $('#sort').onchange=e=>{sorting=e.target.value;showBooks()}
+  for(const id of ['grid','list']) if($('#'+id)) $('#'+id).onclick=()=>{
+    grid=id==='grid'; remember('view',id);paint();$('#'+id).focus()
+  }
+  showBooks()
+}
+async function home() {
+  leave()
+  sampleIds=await sampleHashes
+  books=await listBooks()
+  paint()
+  scrollTo(0,0)
+}
+async function openBook(id,pos) {
+  if(busy)return
+  busy=true
+  try {
+    const book=await getBook(id)
+    if(!book)throw Error('This book is no longer available.')
+    history.pushState({reading:true},'','#read')
+    read(book,pos,()=>history.back())
+  } catch(e) {showError(e)}
+  finally {busy=false}
+}
+window.onpopstate=()=>{close();home().catch(showError)}
+async function openSample(sample) {
+  if(busy)return
+  busy=true
+  try {
+    const file=sampleFile(sample)
+    const {book}=await addBook(file,await parseBook(file),{author:sample.author})
+    busy=false
+    await openBook(book.id)
+  } catch(e){showError(e)}
+  finally {busy=false}
+}
+function options(b) {
+  modal('Book details','<form id="edit"><label>Title<input id="name" required maxlength="512" value="'+esc(b.title)+'"></label>'+
+    '<label>Author<input id="author" maxlength="512" value="'+esc(b.author)+'"></label>'+
+    '<p>'+esc(b.fileName)+' · '+size(b.size)+' · '+b.sectionCount+(b.format==='MD'?' sections':' pages')+'</p>'+
+    (b.warning?'<p>'+esc(b.warning)+'</p>':'')+
+    '<button class="primary">Save details</button></form><hr><button class="option" id="download">'+icon('Download')+'Download original</button>'+
+    '<button class="option danger" id="delete">'+icon('Trash2')+'Delete from library</button>')
+  $('#edit').onsubmit=async e=>{
+    e.preventDefault()
+    if(!$('#name').value.trim())return $('#name').focus()
+    try { await updateBook(b.id,{title:$('#name').value,author:$('#author').value});close();await home() } catch(err){showError(err)}
+  }
+  $('#download').onclick=async()=>{
+    try {
+      const {blob}=await getBook(b.id)
+      const safe=b.fileName.replace(/[\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/g,'_')
+      download(blob,/\.(md|markdown|pdf)$/i.test(safe)?safe:safe+'.'+b.format.toLowerCase())
+    } catch(err){showError(err)}
+  }
+  $('#delete').onclick=()=>{
+    modal('Delete this book?','<p>“'+esc(b.title)+'”, its saved place and bookmarks will be removed from this browser. Your original file is untouched.</p>'+
+      '<div class="row"><button class="secondary" id="cancel">Cancel</button><button class="primary red" id="confirm">Delete book</button></div>')
+    $('#cancel').onclick=close
+    $('#confirm').onclick=async()=>{
+      try {await deleteBook(b.id);close();await home();toast('Book deleted from this browser.')}catch(err){showError(err)}
+    }
+  }
+}
+function backupMenu(){
+  const bytes=books.reduce((n,b)=>n+b.size,0)
+  modal('Backup and restore','<p>'+books.length+' saved '+(books.length===1?'book':'books')+' · '+size(bytes)+'</p>'+
+    '<p>Books, bookmarks and progress stay in this browser. Clearing site data can erase them. Export a private copy before switching browsers or devices.</p>'+
+    '<button class="option" id="export" '+(!books.length?'disabled':'')+'>'+icon('Download')+'Export backup</button>'+
+    '<button class="option" id="import">'+icon('Upload')+'Restore from backup</button>'+
+    '<p class="fine">Your .jehu file includes the original books and is unencrypted. Keep it private. Restoring adds missing books and leaves existing copies unchanged.</p>')
+  $('#export').onclick=async()=>{
+    try{
+      modal('Preparing backup','<p>Please keep this tab open.</p>',true)
+      const file=await createBackup()
+      download(file,'Jehu-Library-'+new Date().toISOString().slice(0,10)+'.jehu')
+      close()
+    }catch(e){showError(e)}
+  }
+  $('#import').onclick=()=>$('#restore').click()
+}
+async function handleFiles(files, restore=false) {
+  if(!files.length||busy||$('#reader'))return
+  busy=true
+  let added=0, duplicates=0
+  const errors=[]
+  modal(restore?'Restoring backup':'Adding books','<p id="loading"></p><progress></progress>',true)
+  const progress=text=>{$('#loading').textContent=text}
+  try {
+    if(restore) {
+      const result=await restoreBackup(files[0],progress)
+      added=result.added;duplicates=result.duplicates
+    } else {
+      for(const [i,file] of files.entries()){
+        try {
+          progress(file.name)
+          validateFile(file)
+          const parsed=await parseBook(file,n=>{$('progress').value=(i+n)/files.length})
+          const result=await addBook(file,parsed)
+          if(result.duplicate)duplicates++
+          else added++
+          if(parsed.warning) errors.push(file.name+' · '+parsed.warning)
+        }catch(e){errors.push(file.name+' · '+e.message)}
+      }
+    }
+  }catch(e){errors.push(e.message)}
+  finally {busy=false}
+  query='';bookmarks=sampleMode=false
+  await home()
+  const result=added+' '+(added===1?'book':'books')+' added'+(duplicates?' · '+duplicates+' already in your library':'')
+  if(errors.length)modal(result,errors.map(s=>'<p>'+esc(s)+'</p>').join(''))
+  else {close();toast(result)}
+}
+for(const id of ['files','restore']) $('#'+id).onchange=e=>{
+  const files=Array.from(e.target.files)
+  e.target.value=''
+  handleFiles(files,id==='restore').catch(showError)
+}
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{
+  e.preventDefault()
+  if(!$('#dialog').open)handleFiles(Array.from(e.dataTransfer.files)).catch(showError)
+}
+history.scrollRestoration='manual'
+if(location.hash) history.replaceState(null,'',location.pathname)
+home().catch(showError)

@@ -1,0 +1,10 @@
+{
+  "created":"2026-12-26",
+  "name":"Jehu’s Library",
+  "short_name":"Jehu’s Library",
+  "start_url":"/",
+  "display":"standalone",
+  "theme_color":"#faf9f5",
+  "background_color":"#faf9f5",
+  "icons":[{"src":"/icon.svg","type":"image/svg+xml","sizes":"any"}]
+}

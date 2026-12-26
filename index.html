@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Created 2026-12-26 -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#faf9f5">
+  <meta name="description" content="A personal browser library for reading and listening to your PDFs and Markdown books.">
+  <link rel="icon" href="/icon.svg">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Jehu’s Library</title>
+</head>
+<body>
+  <div id="app"><p role="status">Opening Jehu’s Library…</p></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input hidden type="file" multiple id="files">
+  <input hidden type="file" id="restore">
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

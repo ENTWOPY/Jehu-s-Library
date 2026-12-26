@@ -1,0 +1,13 @@
+# 2026-12-26
+node_modules/
+dist/
+.vercel/
+.env*
+*.pdf
+*.jehu
+*.log
+.DS_Store
+playwright-report/
+test-results/
+public/landscape.svg
+public/cover-*.svg
