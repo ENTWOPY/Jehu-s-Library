@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Created 2026-12-28. Self-contained interaction study. -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Discover books | Jehu’s Library</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#20382f;background:#faf9f5;font:16px/1.5 Arial,sans-serif}
+main,header{max-width:930px;padding:0 24px;margin:auto}
+header,.row,article{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header{padding-block:18px;border-bottom:1px solid #d9dfd8;font:600 24px Georgia}
+button,input,select{min-width:0;font:inherit;color:inherit;border:1px solid #c4d1ca;background:white;border-radius:10px;padding:11px 15px}
+button{cursor:pointer;background:#194e3d;color:white;border-color:#194e3d;font:bold 15px Arial;min-height:45px}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.7;cursor:wait}
+.alt{background:transparent;color:#194e3d;border-color:#9fb3a8}
+small{display:block;color:#566860;font:14px/1.5 Arial}
+.hero{margin:28px 0;padding:36px;border-radius:20px;background:radial-gradient(circle at 89% 36%,#ffd29e 0 5%,transparent 5.2%),repeating-radial-gradient(ellipse at 107% 145%,transparent 0 16px,#54775e29 17px 18px),#e4ede4}
+h1,h2,h3,p{margin:0 0 12px}h1{font:normal clamp(35px,5vw,52px) Georgia;letter-spacing:-1.5px}h2{font:normal 27px Georgia}h3{font:600 22px Georgia;margin:0 0 4px}
+#query{width:100%;padding:15px;background:#fffefa}
+#examples{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px}
+#examples button{padding:0;color:#184e3d;text-decoration:underline;text-underline-offset:4px;background:transparent;border:none;font-weight:normal}
+article{border-top:1px solid #d3dbd3;padding:20px 0;gap:20px}
+.info{flex:1}.cover{width:74px;height:100px;display:grid;place-items:center;background:repeating-radial-gradient(ellipse at 90% 90%,transparent 0 7px,#fffffe32 8px 9px),#1a5847;color:#ffedc8;font:38px Georgia;border-radius:3px 8px 8px 3px;box-shadow:inset 5px 0 #0002,0 4px 7px #0002}
+#results{padding:22px 0}.tag{color:#92431c;font:bold 12px Arial;letter-spacing:1.5px;text-transform:uppercase}
+footer{border-top:1px solid #d3dbd3;padding:18px 0;margin:22px 0}
+dialog{width:min(480px,94%);background:#fffefa;color:inherit;border:none;border-radius:20px;padding:26px}dialog::backdrop{background:#142e2566}
+dialog select,dialog #import{display:block;width:100%;margin:12px 0}#chapter{font:22px/1.65 Georgia;margin-top:30px}progress{accent-color:#194e3d;width:100%}
+@media(max-width:620px){header{font-size:20px}main,header{padding-inline:16px}.hero{padding:18px;background:#e4ede4}.row,article{flex-wrap:wrap;gap:12px}.cover{width:55px;height:80px}.info{min-width:60%}article button,#external{width:100%}#examples{gap:3px 10px}h3{font-size:20px}}
+</style>
+<header>Jehu’s Library<button class="alt" id="reset">Reset demo</button></header>
+<main>
+<div class="hero">
+<p class="tag">Interactive prototype · 2026-12-28</p>
+<h1>Find your next book</h1>
+<p>Search your shelf first. Check other catalogs only when you choose.</p>
+<input id="query" aria-label="Search by title or author" placeholder="Title or author" type="search">
+<div id="examples">Try <button>Forests</button><button>Tides</button><button>Engines</button></div>
+<small>Simulation only. All books and catalogs are fictional. Nothing is sent or downloaded.</small>
+</div>
+<section id="shelf" aria-live="polite"></section>
+<button id="external">Search free catalogs</button>
+<section id="results" aria-live="polite"></section>
+<footer><small>Changes last until reset or reload. This demo leaves your real library untouched.</small></footer>
+</main>
+<dialog aria-labelledby="title"><div class="row"><span class="tag">Preview</span><button id="close" class="alt">Close</button></div><div id="detail"></div></dialog>
+<script>
+const $=s=>document.querySelector(s)
+const books=[
+ {title:'Forests at Dawn',author:'Iris Linden',source:'Field Notes Press',text:'The canopy wakes before the trail. Far above the ferns, the first sunbirds trace a path from one flowering tree to the next.'},
+ {title:'A Field Guide to Tides',author:'Noa Reed',source:'Coastal Open Press',text:'At low tide, the shoreline becomes a record of the last twelve hours. Look for a narrow ribbon of grass and shells at the edge of the dry sand.'},
+ {title:'Small Engines',author:'Jules Brook',source:'Workshop Editions',manual:true}
+]
+const editions=['2026 revised edition · PDF · 4 MB','2023 first edition · PDF · 2 MB']
+const saved=new Map([[0,'Markdown']])
+const dialog=$('dialog')
+let timer
+function card(i,local){
+ const book=books[i]
+ return '<article><div class="cover" aria-hidden="true" style="background-color:'+['#1a5847','#21516c','#9d472f'][i]+'">'+['F','T','E'][i]+'</div><div class="info"><h3>'+book.title+'</h3>'+book.author+'<small>'+(local?saved.get(i):book.source+' · '+(book.manual?'Manual access':'2 editions · Open license'))+'</small></div><button data-book="'+i+'" id="'+(local?'open'+i:book.manual?'fallback':'editions')+'">'+(local?'Read':book.manual?'View access options':'Compare editions')+'</button></article>'
+}
+function show(external=false){
+ const q=$('#query').value.toLowerCase().trim()
+ const matches=books.map((b,i)=>i).filter(i=>(books[i].title+' '+books[i].author).toLowerCase().includes(q))
+ const local=matches.filter(i=>saved.has(i)), other=matches.filter(i=>!saved.has(i))
+ $('#shelf').innerHTML='<h2>On your shelf · '+local.length+'</h2>'+(local.length?local.map(i=>card(i,true)).join(''):'<p>No matching books on this device.</p>')
+ $('#results').innerHTML=external?'<h2>Free catalogs · '+other.length+'</h2>'+(other.length?other.map(i=>card(i,false)).join(''):'<p>No additional matches. Try a different title or author.</p>'):''
+}
+function details(i){
+ const b=books[i]
+ $('#detail').innerHTML='<h2 id="title">'+b.title+'</h2><p>'+b.author+' · '+b.source+'</p><div id="body"></div>'
+ const body=$('#body')
+ if(saved.has(i))body.innerHTML='<small>'+saved.get(i)+'</small><p id="chapter">'+b.text+'</p>'
+ else if(b.manual)body.innerHTML='<h3>Manual download required</h3><p>This publisher does not offer direct import. In the full app, visit the publisher, download an authorized PDF, then choose Add books on your shelf.</p><small>Demo only. No external page will open.</small>'
+ else{
+  body.innerHTML='<label for="edition">Choose your edition</label><select id="edition">'+editions.map(e=>'<option>'+e+'</option>').join('')+'</select><small>Simulated download. The selected edition will appear on this demo shelf only.</small><button id="import">Add to library</button>'
+  $('#import').onclick=()=>{
+   const edition=$('#edition').value
+   body.innerHTML='<p role="status">Simulating download and file checks…</p><progress aria-label="Simulating import"></progress>'
+   timer=setTimeout(()=>{
+    if(!dialog.open)return
+    saved.set(i,edition)
+    show()
+    body.innerHTML='<p role="status">Added to your demo shelf.</p><p>'+edition+'</p><button id="read">Read now</button>'
+    $('#read').onclick=()=>details(i)
+   },800)
+  }
+ }
+ if(!dialog.open)dialog.showModal()
+}
+$('#query').oninput=()=>show()
+$('#external').onclick=()=>show(true)
+$('#examples').onclick=e=>{if(e.target.tagName==='BUTTON'){$('#query').value=e.target.textContent;show()}}
+document.querySelector('main').addEventListener('click',e=>{if(e.target.dataset.book!==undefined)details(Number(e.target.dataset.book))})
+$('#close').onclick=()=>dialog.close()
+dialog.onclose=()=>clearTimeout(timer)
+$('#reset').onclick=()=>{saved.delete(1);$('#query').value='';show()}
+show()
+</script>
+</html>
