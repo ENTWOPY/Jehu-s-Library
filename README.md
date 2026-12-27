@@ -1,8 +1,10 @@
 # Jehu’s Library prototype
 
-Created 2026-12-26 UTC. Updated 2026-12-27 UTC.
+Created 2026-12-26 UTC. Updated 2026-12-28.
 
-**[Next agent handoff](docs/agents/2026-12-27-prototype-handoff.md)** · [Open the library](https://jehu-library-reader.vercel.app/) · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
+**[2026-12-28 fixes and before/after screenshots](docs/testing/2026-12-28-reader-fixes.md)**
+
+**[Previous agent handoff](docs/agents/2026-12-27-prototype-handoff.md)** · [Open the library](https://jehu-library-reader.vercel.app/) · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
 
 Open the same address in your regular browser each time. You can start with a sample or tap **Add books** (the **+** on small screens). Import a PDF or a UTF-8 Markdown file. Your computer can stay off while you read on your phone.
 
@@ -12,6 +14,7 @@ Open the same address in your regular browser each time. You can start with a sa
 - Use the list icon to find a section or search the book. Use **T** for text size and page color. The bookmark icon saves a passage. The shelf remembers your place automatically.
 - For a PDF, choose **Original** to see the page layout. Scans without selectable text are view-only. Complex layouts may read out of order. Password-protected files need an unlocked copy.
 - Use the three dots on a saved book to edit details, download the original or delete the local copy. The sample catalog remains available after deletion.
+- New Markdown imports split long prose into shorter passages. Existing books and older backups keep their original passage boundaries so bookmarks stay in place.
 - Before disconnecting, check for **Ready for offline reading** below the shelf. Offline speech depends on the installed voice. Screen-lock and background speech depend on the device and browser.
 
 ## Keep your books safe
