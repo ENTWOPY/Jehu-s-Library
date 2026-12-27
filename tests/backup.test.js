@@ -1,4 +1,4 @@
-// Created 2026-12-26 UTC. Exercise the production backup modules on synthetic files.
+// Created 2026-12-26 UTC. Updated 2026-12-28. Exercise the production backup modules on synthetic files.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
@@ -85,6 +85,47 @@ for (const engine of [chromium, firefox]) {
         return results
       })
       assert.deepEqual(out, [true, true, true, true, true])
+    })
+
+    await t.test('Pre-layout backups keep old positions alongside new split passages', async () => {
+      const result = await page.evaluate(async () => {
+        for (const row of await db.listBooks()) await db.deleteBook(row.id)
+        for (const layout of [1, 2]) {
+          const file = new File(['# Book ' + layout + '\n\n' + 'A long sentence. '.repeat(200) + '\n\nTarget.'], 'a.md')
+          const parsed = await books.parseBook(file, undefined, layout)
+          const pos = { section: 0, block: parsed.sections[0].blocks.length - 1 }
+          await db.addBook(file, parsed, { position: pos, bookmarks: [{ ...pos, label: 'Saved' }] })
+        }
+        // Reproduce a shelf row saved before the layout field existed.
+        const database = await new Promise(resolve => {
+          indexedDB.open('jehu-library').onsuccess = e => resolve(e.target.result)
+        })
+        await new Promise((resolve, reject) => {
+          const tx = database.transaction('books', 'readwrite')
+          const store = tx.objectStore('books')
+          store.getAll().onsuccess = event => {
+            const old = event.target.result.find(row => row.layout === 1)
+            delete old.layout
+            store.put(old)
+          }
+          tx.oncomplete = resolve
+          tx.onabort = reject
+        })
+        database.close()
+        const backupFile = await backup.createBackup()
+        for (const row of await db.listBooks()) await db.deleteBook(row.id)
+        await backup.restoreBackup(backupFile)
+        const restored = []
+        for (const row of await db.listBooks()) {
+          const { sections, position, bookmarks } = await db.getBook(row.id)
+          restored.push([row.layout, position.block, bookmarks[0].block, sections[0].blocks[position.block].text])
+          await db.deleteBook(row.id)
+        }
+        return restored.sort()
+      })
+      assert.deepEqual(result[0], [1, 1, 1, 'Target.'])
+      assert.ok(result[1][1] > 1)
+      assert.deepEqual(result[1], [2, result[1][1], result[1][1], 'Target.'])
     })
 
     await t.test('Even a valid hash cannot bypass normal book validation', async () => {

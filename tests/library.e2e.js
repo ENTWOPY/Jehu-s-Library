@@ -1,4 +1,4 @@
-// Created 2026-12-26 UTC. Test only synthetic books, in a fresh browser profile per run.
+// Created 2026-12-26 UTC. Updated 2026-12-28. Test only synthetic books, in a fresh browser profile per run.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -21,7 +21,10 @@ Private passage SEAWALL742. [A plain label](https://library-check.invalid/link).
 
 ## At dawn
 
-Morning mist lifted from the shore.
+Morning mist
+lifted from the shore.
+
+Boats returned.
 `)
 const files = [
   { name: 'seawall.md', mimeType: 'text/markdown', buffer: markdown },
@@ -93,6 +96,14 @@ for (const engine of [chromium, firefox]) {
       await open('Seawall Journal')
       await pageText('SEAWALL742')
       await pageText('A plain label')
+      await $('#contents').click()
+      await $('#find').fill('shore. Boats')
+      await $('#results button').waitFor()
+      await $('#find').fill('mist lifted')
+      await $('#results button').click()
+      await pageText('Morning mist')
+      await $('#prev').click()
+      await pageText('SEAWALL742')
       assert.equal(await $('#page img, #page a[href], [data-from-file]').count(), 0)
       await fits('Markdown reader')
       await $('#next').click()

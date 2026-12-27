@@ -1,4 +1,4 @@
-// Created 2026-12-26. All book data, including metadata, is untrusted plain text.
+// Created 2026-12-26. Updated 2026-12-28. All book data, including metadata, is untrusted plain text.
 import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 
 const MiB = 1024 * 1024
@@ -26,11 +26,19 @@ function timed(promise, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
 }
 
-async function markdown(file, fallback) {
+async function markdown(file, fallback, layout) {
   let source
   try {
     source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-    if (/[\x00-\x08\x0b\x0e-\x1f]|^%PDF-/.test(source)) throw new Error()
+    // Some text exports contain sparse control bytes from old page layouts.
+    // Only clean the reading copy. Keep strict UTF-8, NUL and binary checks.
+    let artifacts = 0
+    const limit = Math.min(64, Math.floor(source.length / 1000))
+    source = source.replace(/[\x00-\x08\x0b\x0e-\x1f]/g, byte => {
+      if (!/[\x01\x03\x1a]/.test(byte) || ++artifacts > limit) throw new Error()
+      return ' '
+    })
+    if (/^\s*%PDF-/.test(source)) throw new Error()
   } catch {
     throw new Error('Choose a Markdown file saved as UTF-8 text.')
   }
@@ -39,9 +47,10 @@ async function markdown(file, fallback) {
     const result = await timed(new Promise((resolve, reject) => {
       worker.onmessage = event => resolve(event.data)
       worker.onerror = () => reject(new Error('Markdown could not load. Reload this page and try again.'))
-      worker.postMessage({ source, fallback })
+      worker.postMessage({ source, fallback, layout })
     }), 'Markdown took too long to process. Try a shorter file.')
     if (result.error) throw new Error(result.error)
+    result.layout = layout
     result.title = label(result.title) || fallback
     result.author = label(result.author)
     for (const section of result.sections) section.title = label(section.title) || result.title
@@ -170,12 +179,12 @@ async function extractPdf(file, fallback, onProgress) {
   }
 }
 
-export async function parseBook(file, onProgress = () => {}) {
+export async function parseBook(file, onProgress = () => {}, layout = 2) {
   const format = validateFile(file)
   const fallback = label(file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ')) || 'Untitled'
   onProgress(0)
   if (format === 'PDF') return extractPdf(file, fallback, onProgress)
-  const book = await markdown(file, fallback)
+  const book = await markdown(file, fallback, layout)
   onProgress(1)
   return book
 }

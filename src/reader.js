@@ -1,4 +1,4 @@
-// Created 2026-12-26. Positions refer to the same blocks for reading and listening.
+// Created 2026-12-26. Updated 2026-12-28. Positions refer to the same blocks for reading and listening.
 import { $, escape as esc, icon, button, toast, modal, close, pref, remember } from './ui.js'
 import { createSpeech } from './speech.js'
 import { openPdf } from './books.js'
@@ -200,16 +200,25 @@ export function read(book, position, back){
   $('#contents').onclick=$('#location').onclick=()=>{
     modal('Contents','<input type="search" id="find" aria-label="Search in book" placeholder="Search in this book"><div id="results"></div>')
     function results(){
-      const q=$('#find').value.trim().toLowerCase()
+      const normalize=text=>text.replace(/\s+/gu,' ').trim()
+      const q=normalize($('#find').value).toLowerCase()
       const hits=[]
       for(const [s,part] of sections.entries()){
-        if(!q || part.title.toLowerCase().includes(q))hits.push({s,b:0,label:part.title})
-        if(q)for(const [b,paragraph] of part.blocks.entries()){
-          const at=paragraph.text.toLowerCase().indexOf(q)
-          if(at!==-1)hits.push({s,b,label:paragraph.text.slice(Math.max(0,at-28),at+90)})
-          if(hits.length>=100)break
+        if(!q || normalize(part.title).toLowerCase().includes(q))hits.push({s,b:0,label:part.title})
+        if(!q)continue
+        // A phrase may span two bookmark targets. Open its first passage.
+        const blocks=part.blocks.map(item=>normalize(item.text))
+        const text=blocks.join(' ')
+        const folded=text.toLowerCase()
+        let at=folded.indexOf(q), start=0
+        for(const [b,line] of blocks.entries()){
+          if(at<0 || hits.length>=100)break
+          start+=line.toLowerCase().length+1
+          if(at>=start)continue
+          hits.push({s,b,label:text.slice(Math.max(0,at-28),at+90)})
+          at=folded.indexOf(q,start)
         }
-        if(q && hits.length>=100)break
+        if(hits.length>=100)break
       }
       $('#results').innerHTML=hits.map(({s,b,label})=>'<button class="option" data-s="'+s+'" data-b="'+b+'"><span>'+(s+1)+'</span>'+esc(label)+'</button>').join('')||
         '<p>No matches in the available text.</p>'

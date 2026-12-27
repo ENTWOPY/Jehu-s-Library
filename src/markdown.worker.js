@@ -1,4 +1,4 @@
-// Created 2026-12-26. Parse locally, without a DOM or an HTML renderer.
+// Created 2026-12-26. Updated 2026-12-28. Parse locally, without a DOM or an HTML renderer.
 import { marked } from 'marked'
 
 function plain(text) {
@@ -20,7 +20,28 @@ function inline(tokens) {
   }).join('')
 }
 
-function parseMarkdown(source, fallback) {
+// Keep long, unbroken exports navigable without cutting words or code.
+function prose(text, emit) {
+  let start = 0
+  while (text.length - start > 900) {
+    const chunk = text.slice(start, start + 901)
+    const stops = chunk.matchAll(/[.!?]["'”’)]?(?=\s)/gu)
+    let end = 0
+    for (const match of stops) end = match.index + match[0].length
+    if (end < 360) end = chunk.search(/\s(?=\S*$)/u)
+    if (end < 360) {
+      const next = text.slice(start + 900).search(/\s/u)
+      if (next === -1) break
+      end = 900 + next
+    }
+    emit(text.slice(start, start + end))
+    start += end
+    while (start < text.length && /\s/u.test(text[start])) start++
+  }
+  emit(text.slice(start))
+}
+
+function parseMarkdown(source, fallback, layout) {
   const rows = source.replace(/\r\n?/g, '\n').split('\n')
   if (rows.length > 160000 || rows.some(row => row.length > 256000)) {
     return { error: 'This Markdown file has too many lines or one very long line. Split it and try again.' }
@@ -57,6 +78,7 @@ function parseMarkdown(source, fallback) {
     section.blocks.push({ type, text })
     length += text.length
   }
+  let pendingHeading = false
   function visit(items, style = 'p') {
     for (const t of items) {
       switch (t.type) {
@@ -67,15 +89,25 @@ function parseMarkdown(source, fallback) {
             block(t.depth > 2 ? 'h3' : 'h2', heading)
             break
           }
+          // The initial H1 may already be the shelf title. Other stacked
+          // headings belong to the text, even without an intervening paragraph.
+          if (layout === 2 && pendingHeading && !section.blocks.length) {
+            block('h2', heading)
+            break
+          }
+          pendingHeading = t !== first || t.depth !== 1 || heading !== title
           if (section.blocks.length) sections.push(section)
           section = { title: heading, blocks: [] }
           length = 0
           break
         }
         case 'paragraph':
-        case 'text':
-          block(style, t.tokens ? inline(t.tokens) : plain(t.text))
+        case 'text': {
+          const text = t.tokens ? inline(t.tokens) : plain(t.text)
+          if (layout === 2 && style === 'p') prose(text, part => block(style, part))
+          else block(style, text)
           break
+        }
         case 'list':
           for (const item of t.items) visit(item.tokens, 'li')
           break
@@ -92,6 +124,12 @@ function parseMarkdown(source, fallback) {
     }
   }
   visit(tokens)
+  if (layout === 2 && pendingHeading && !section.blocks.length) {
+    const heading = section.title
+    section = sections.pop() || { title, blocks: [] }
+    length = section.blocks.reduce((n, b) => n + b.text.length, 0)
+    block('h2', heading)
+  }
   if (section.blocks.length) sections.push(section)
   if (!sections.length) return { error: 'No readable Markdown text was found. Check the file and try again.' }
   return { title, author, format: 'MD', sections }
@@ -99,7 +137,7 @@ function parseMarkdown(source, fallback) {
 
 self.onmessage = ({ data }) => {
   try {
-    self.postMessage(parseMarkdown(data.source, data.fallback))
+    self.postMessage(parseMarkdown(data.source, data.fallback, data.layout))
   } catch {
     self.postMessage({ error: 'This Markdown file is too complex to read. Try splitting it into shorter files.' })
   }

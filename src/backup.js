@@ -1,4 +1,4 @@
-// Created 2026-12-26 UTC. Unencrypted, uncompressed .jehu v1 format:
+// Created 2026-12-26 UTC. Updated 2026-12-28. Unencrypted, uncompressed .jehu v1 format:
 // 8 ASCII magic bytes, big-endian uint32 manifest length, 64 ASCII hex
 // SHA-256 of the UTF-8 JSON manifest, manifest, then originals in order.
 import { parseBook, validateFile } from './books.js'
@@ -26,8 +26,8 @@ function limits(rows, metadataSize) {
 export async function createBackup() {
   const books = await listBooks()
   if (!books.length) throw new Error('Add a book before creating a backup.')
-  const rows = books.map(({ id, fileName, size, format, title, author, addedAt, lastRead, progress, position, bookmarks }) =>
-    ({ id, fileName, size, format, title, author, addedAt, lastRead, progress, position, bookmarks }))
+  const rows = books.map(({ id, fileName, size, format, layout, title, author, addedAt, lastRead, progress, position, bookmarks }) =>
+    ({ id, fileName, size, format, layout, title, author, addedAt, lastRead, progress, position, bookmarks }))
   limits(rows, 0)
   const manifest = new Blob([JSON.stringify(rows)])
   limits(rows, manifest.size)
@@ -76,6 +76,10 @@ async function unpack(backup) {
     check(Array.isArray(row.bookmarks) && row.bookmarks.every(mark => validPosition(mark) && validText(mark.label)))
     const file = new File([backup.slice(offset, offset + row.size)], row.fileName)
     check(validateFile(file) === row.format)
+    // Positions use section and block numbers. Older exports lack a layout
+    // field and must be parsed with the same boundaries that created them.
+    check(row.layout === undefined || row.layout === 1 || row.layout === 2)
+    row.layout ??= 1
     offset += row.size
     // Never accept untrusted pre-parsed sections or serialized files.
     row.file = file
@@ -98,7 +102,7 @@ export async function restoreBackup(file, onProgress = () => {}) {
     onProgress('Checking book ' + (index + 1) + ' of ' + rows.length)
     check(await hashFile(row.file) === row.id)
     if (existing.has(row.id)) continue
-    const parsed = await parseBook(row.file)
+    const parsed = await parseBook(row.file, undefined, row.layout)
     let cost = 0
     for (const section of parsed.sections) {
       cost += 256 + 2 * section.title.length
@@ -114,7 +118,7 @@ export async function restoreBackup(file, onProgress = () => {}) {
   try {
     for (const [index, row] of missing.entries()) {
       onProgress('Saving book ' + (index + 1) + ' of ' + missing.length)
-      const parsed = row.parsed || await parseBook(row.file)
+      const parsed = row.parsed || await parseBook(row.file, undefined, row.layout)
       const result = await addBook(row.file, parsed, row)
       if (!result.duplicate) added++
       row.parsed = null
