@@ -1,8 +1,8 @@
-# Jehu’s Library
+# Jehu’s Library prototype
 
 Created 2026-12-26 UTC. Updated 2026-12-27 UTC.
 
-**[Open the library](https://jehu-library-reader.vercel.app/)** · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
+**[Next agent handoff](docs/agents/2026-12-27-prototype-handoff.md)** · [Open the library](https://jehu-library-reader.vercel.app/) · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
 
 Open the same address in your regular browser each time. You can start with a sample or tap **Add books** (the **+** on small screens). Import a PDF or a UTF-8 Markdown file. Your computer can stay off while you read on your phone.
 
@@ -24,7 +24,7 @@ Import limits are 50 MiB and 1,500 pages for PDF, 5 MiB for Markdown. Backups su
 
 ## Project handoff
 
-The release is on `library/browser-reader`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
+Continue on `prototype/browser-reader`. Keep the prototype off `main`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
 
 ```text
 Vercel serves static app files
@@ -36,4 +36,4 @@ Browser → PDF.js or Markdown parser → local book storage
                                    Browser speech engine
 ```
 
-For local work use Node.js 24 and `npm ci --ignore-scripts`. Run `npm run dev` for development. To reproduce the two test rounds, install browser binaries with `npx playwright install chromium firefox`, run `npm run build`, then `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In a second terminal run `npm audit --json`, `npm test` and `npm run test:browser`. Set `LIBRARY_URL` to the deployed address for the live browser checks. Production builds include a versioned offline cache. No service keys are required.
+For local work use Node.js 24 and `npm ci --ignore-scripts`. Run `npm run dev` for development. To reproduce the two test rounds, install browser binaries with `npx playwright install chromium firefox`, run `npm run build`, then `npm run preview -- --host 127.0.0.1 --port 4173 --strictPort`. In a second terminal set `LIBRARY_URL` to `http://127.0.0.1:4173` and run `npm audit --json`, `npm test` and `npm run test:browser`. Set `LIBRARY_URL` to the deployed address for the live browser checks. Production builds include a versioned offline cache. No service keys are required.

@@ -1,9 +1,11 @@
 # Jehu's Library: agent instructions
 
 Created: 2026-12-11
-Updated: 2026-12-26 UTC
+Updated: 2026-12-27 UTC
 
 ## Start here
+
+Work on `prototype/browser-reader`. The owner explicitly requested that this work stay off `main`. Do not push or merge the prototype into `main`. Read the [prototype handoff](docs/agents/2026-12-27-prototype-handoff.md) for the next task and test evidence.
 
 Read this file before working. It defines collaboration rules, not proof that proposed features work. Read the relevant project documents and inspect the actual code and Git status before making claims or changes.
 
