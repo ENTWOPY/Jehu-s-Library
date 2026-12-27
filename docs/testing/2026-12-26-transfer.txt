@@ -1,0 +1,5 @@
+Cross-browser backup transfer 2026-12-26T22:27:24.120Z https://jehu-library-reader.vercel.app/
+Source commit 2b3c478. Fresh profiles, synthetic books.
+Chromium 151.0.7922.34 1440 px to Firefox 153.0 390 px
+PASS Exported PDF and renamed Markdown book with a bookmark in section two. 1602 bytes
+PASS Isolated Firefox profile restored both books. Edited title, author, second section and bookmark survived reload.

@@ -1,0 +1,32 @@
+Created 2026-12-27 UTC. Records the completed 2026-12-26 retest.
+Application revision ab4ba76ae92df711f807b2b09e421a6f312866b1.
+
+The earlier WebKit import failure was reproduced. This Linux WebKit profile
+could write ArrayBuffer values to IndexedDB but rejected Blob records.
+Original files now use ArrayBuffer storage. Existing Blob records remain readable.
+
+PASSED the complete library.e2e.js flow on Linux WebKit 26.5, 390 x 844,
+with touch taps and a 45-second action timeout. Synthetic files only.
+The local retest took 9.9 seconds. The production retest took 41.3 seconds.
+No tests were skipped. This does not establish physical iPhone behavior.
+
+The production run used https://jehu-library-reader.vercel.app/ and the
+same test flow as Chromium and Firefox. Temporary user-level libraries
+supplied missing system dependencies without modifying the application.
+
+Raw production result follows.
+
+✔ webkit library at 390px (41305.97382ms)
+ℹ Rejected unsupported file, imported Markdown, PDF and scan, filtered shelf
+ℹ Read safe plain text, moved between chapters, resumed with bookmark after reload
+ℹ Read both PDF pages, checked scan pixels and verified original file bytes
+ℹ Cancelled deletion, confirmed deletion, reloaded, restored backup and reopened saved passage
+ℹ No external requests, uploads, uncaught page errors or horizontal overflow
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41368.639584

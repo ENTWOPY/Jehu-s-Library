@@ -1,0 +1,84 @@
+Native browser speech check
+Created 2026-12-26 UTC
+
+Local production build
+Revision 2b3c47871fdee2691f65d02f4500c3ba962a6242
+Environment: Debian 13, Playwright headless browsers, production preview on port 4173.
+Test book: The Night Sky, bundled original essay. No personal files were used.
+
+Expected: Read aloud should advance through the three sections without another tap.
+When the last paragraph ends the button should return to Read aloud.
+With no voice installed the reader should instead explain what is missing.
+
+PASSED: No installed voices
+Chromium 151.0.7922.34 and Firefox 153.0 both exposed the browser speech API
+and returned zero voices before a speech engine was provided. In both, the
+button remained Read aloud and the app displayed this message.
+“No local voice available yet. Install a device voice or select an available voice.”
+
+PASSED: Native speech with an isolated Linux voice engine
+Temporary user-level Debian packages provided Speech Dispatcher 0.12.0-5 and
+eSpeak NG 1.52.0+dfsg-5. ALSA sent synthesized sound to a temporary file.
+Playwright opened the first sample and clicked Read aloud. These runs used the
+browsers' own speech APIs, with no replacement voices, API stubs or timers
+simulating completion. The file sink allowed faster than real-time synthesis.
+
+Chromium 151.0.7922.34 ran with --enable-speech-dispatcher.
+It reported 14,805 local voice entries including variants. Automatic selection
+worked. Observations are listed in order.
+
+  1 / 3   “The first star my daughter learned”   speaking=true    Pause
+  2 / 3   “High overhead we found three brigh”   speaking=true    Pause
+  3 / 3   “By September the drawing had gone”    speaking=true    Pause
+  3 / 3   no active paragraph                    speaking=false   Read aloud
+
+Firefox 153.0 marked all 14,805 voice entries as nonlocal, including the
+isolated Speech Dispatcher voices. Automatic selection correctly declined
+to send text to any of them. Selected English (Lancaster), confirmed Allow
+online voice for this sample, then clicked Read aloud.
+
+  1 / 3   “The first star my daughter learned”   speaking=true    Pause
+  2 / 3   “High overhead we found three brigh”   speaking=false   Pause
+  3 / 3   “By September the drawing had gone”    speaking=true    Pause
+  3 / 3   no active paragraph                    speaking=false   Read aloud
+
+At the second section transition Firefox briefly reported speaking=false.
+It continued into section three automatically. Neither full run displayed
+an error at the observed checkpoints. The combined local capture, including
+a short preliminary check, contained 5,259,021 nonzero samples in 6,564,927
+mono 16-bit samples at 22,050 Hz, ranging from -30,308 to +30,309.
+
+BLOCKED: Playwright WebKit could not start. Required host libraries including
+GTK 4, Graphene and HarfBuzz ICU were unavailable.
+
+Deployed production check, 2026-12-26 UTC
+URL: https://jehu-library-reader.vercel.app/
+The deployed main bundle index-Boo64Lla.js matched the local build byte for byte.
+SHA-256: 3203f808feecceab401a9dc37fa554c99917c50f744f4ca2b32c067bbd910e0c
+
+PASSED: Chromium 151.0.7922.34 with the isolated Linux speech engine.
+An initial temporary home directory lacked the environment's certificate trust.
+Repeating with normal browser trust succeeded with certificate checks enabled.
+One click on Read aloud started The Night Sky. The active paragraph reached
+“The first star”, “High overhead” and “By September” in sections 1, 2 and 3.
+At each checkpoint speechSynthesis.speaking was true and the button said Pause.
+At completion speaking was false, no paragraph was active and the button said
+Read aloud. Playwright recorded zero page errors. The capture grew by 2,940,995
+samples, including 2,358,224 nonzero samples, with values from -30,166 to +30,144.
+
+BLOCKED initially: Firefox production navigation returned SEC_ERROR_UNKNOWN_ISSUER
+in this cloud profile before the page loaded. Its local speech check passed.
+
+PASSED on retest, 2026-12-26 UTC: Firefox 153.0 on the same production URL.
+The temporary Firefox profile used the operating system's existing proxy
+certificate roots. Certificate checks remained enabled. Firefox loaded the
+same index-Boo64Lla.js. After approval of English (Lancaster) for the sample,
+one click started The Night Sky. In order, the highlighted paragraphs began
+“The first star”, “High overhead” and “By September”. In all three sections
+speaking was true and the button said Pause. After section three, speaking
+was false, the highlight cleared and Read aloud returned. Playwright reported
+zero page errors. The audio file grew by 2,964,718 samples, including 2,369,578
+nonzero samples with values from -30,309 to +30,309.
+
+UNTESTED: Speaker audibility, intelligibility, natural voice quality, physical
+phones, lock-screen playback, background playback and Bluetooth controls.

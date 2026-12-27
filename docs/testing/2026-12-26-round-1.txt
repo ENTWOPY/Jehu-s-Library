@@ -1,0 +1,170 @@
+Jehu's Library | verification round 1 2026-12-26T22:31:35.041272+00:00
+Tested URL http://127.0.0.1:4173
+
+$ git rev-parse HEAD
+777eb22dc6ce67c7e916f34f0fbc88e9059030d7
+Exit code 0
+
+$ node --version
+v24.22.3
+Exit code 0
+
+$ npm audit --json
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {},
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 19,
+      "dev": 3,
+      "optional": 42,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 62
+    }
+  }
+}
+Exit code 0
+
+$ npm test
+
+> test
+> node --test tests/*.test.js
+
+▶ Local backups in chromium
+  ✔ PDF and Markdown restore exact originals, titles, progress and bookmarks (2119.554936ms)
+  ✔ Repeating a restore cannot overwrite recent reading data (22.287284ms)
+  ✔ Truncation, trailing bytes, excessive length, altered metadata or a corrupt last book leave no partial import (979.0156ms)
+  ✔ Even a valid hash cannot bypass normal book validation (390.583049ms)
+✔ Local backups in chromium (4820.564386ms)
+▶ Local backups in firefox
+  ✔ PDF and Markdown restore exact originals, titles, progress and bookmarks (4065.636066ms)
+  ✔ Repeating a restore cannot overwrite recent reading data (37.23647ms)
+  ✔ Truncation, trailing bytes, excessive length, altered metadata or a corrupt last book leave no partial import (688.615573ms)
+  ✔ Even a valid hash cannot bypass normal book validation (422.591745ms)
+✔ Local backups in firefox (21148.934581ms)
+▶ Book imports in chromium
+  ✔ Markdown structure, punctuation, lists, quotes and code survive without active links or HTML (151.386617ms)
+  ✔ PDF metadata, text, page order, image-only page, progress and canvas rendering (949.3916ms)
+  ✔ No selectable text keeps both original pages with a warning (356.538137ms)
+  ✔ Rapid original-page changes and closing cancel obsolete renders (594.412511ms)
+  ✔ Page mapping, ordered columns, line wraps and footnote (723.209865ms)
+  ✔ Large Markdown remains navigable, with table and nested list labels preserved (367.818994ms)
+  ✔ Empty, renamed, binary, oversized and malformed books are rejected (437.295437ms)
+✔ Book imports in chromium (4505.703395ms)
+ℹ chromium 151.0.7922.34
+▶ Book imports in firefox
+  ✔ Markdown structure, punctuation, lists, quotes and code survive without active links or HTML (398.994379ms)
+  ✔ PDF metadata, text, page order, image-only page, progress and canvas rendering (1395.498394ms)
+  ✔ No selectable text keeps both original pages with a warning (289.578155ms)
+  ✔ Rapid original-page changes and closing cancel obsolete renders (232.243407ms)
+  ✔ Page mapping, ordered columns, line wraps and footnote (592.927568ms)
+  ✔ Large Markdown remains navigable, with table and nested list labels preserved (125.706498ms)
+  ✔ Empty, renamed, binary, oversized and malformed books are rejected (185.377895ms)
+✔ Book imports in firefox (7644.869709ms)
+ℹ firefox 153.0
+✔ read from selection, skip blank pages and finish cleanly (9.781796ms)
+✔ long paragraphs preserve content including Unicode pairs across speech chunks (2.547945ms)
+✔ pause, change speed, resume and switch books ignore late cancellation callbacks (3.702687ms)
+✔ English local preference and explicit remote selection, with no fallback to cloud (0.880879ms)
+✔ voice changes appear asynchronously, failure returns to idle and destruction detaches callbacks (0.725315ms)
+✔ browsers without speech support report a readable error (0.240293ms)
+✔ never send the next paragraph to a remote replacement with the same voice ID (0.446614ms)
+✔ empty pages and a failed speech engine keep the reader usable (0.681378ms)
+▶ Library storage in chromium
+  ✔ Racing imports with renamed files create one copy and preserve original bytes (59.200425ms)
+  ✔ New originals use WebKit-compatible bytes and older saved files remain readable (19.758288ms)
+  ✔ Progress and bookmarks survive concurrent updates, duplicate import and reload (120.887011ms)
+  ✔ Restored metadata cannot overwrite identity, content, MIME, or source size (18.163969ms)
+  ✔ Unstorable payload aborts both writes and leaves shelf intact (14.698088ms)
+  ✔ Deletion survives reload and stale progress writes cannot resurrect a book (74.406245ms)
+  ✔ A separate browser profile sees an empty library (505.207106ms)
+  ✔ Insufficient space reports a useful error and preserves existing books (229.089614ms)
+✔ Library storage in chromium (1528.709552ms)
+ℹ chromium 151.0.7922.34
+▶ Library storage in firefox
+  ✔ Racing imports with renamed files create one copy and preserve original bytes (615.930876ms)
+  ✔ New originals use WebKit-compatible bytes and older saved files remain readable (144.744111ms)
+  ✔ Progress and bookmarks survive concurrent updates, duplicate import and reload (264.596299ms)
+  ✔ Restored metadata cannot overwrite identity, content, MIME, or source size (77.359724ms)
+  ✔ Unstorable payload aborts both writes and leaves shelf intact (22.485707ms)
+  ✔ Deletion survives reload and stale progress writes cannot resurrect a book (240.791402ms)
+  ✔ A separate browser profile sees an empty library (1609.392835ms)
+✔ Library storage in firefox (7607.931742ms)
+ℹ firefox 153.0
+ℹ tests 51
+ℹ suites 0
+ℹ pass 51
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57845.015006
+Exit code 0
+
+$ npm run test:browser
+
+> test:browser
+> node --test tests/*.e2e.js
+
+✔ chromium library at 1366px (9034.259472ms)
+ℹ Rejected unsupported file, imported Markdown, PDF and scan, filtered shelf
+ℹ Read safe plain text, moved between chapters, resumed with bookmark after reload
+ℹ Read both PDF pages, checked scan pixels and verified original file bytes
+ℹ Cancelled deletion, confirmed deletion, reloaded, restored backup and reopened saved passage
+ℹ No external requests, uploads, uncaught page errors or horizontal overflow
+✔ chromium library at 390px (7635.598045ms)
+ℹ Rejected unsupported file, imported Markdown, PDF and scan, filtered shelf
+ℹ Read safe plain text, moved between chapters, resumed with bookmark after reload
+ℹ Read both PDF pages, checked scan pixels and verified original file bytes
+ℹ Cancelled deletion, confirmed deletion, reloaded, restored backup and reopened saved passage
+ℹ No external requests, uploads, uncaught page errors or horizontal overflow
+✔ firefox library at 1366px (13641.194725ms)
+ℹ Rejected unsupported file, imported Markdown, PDF and scan, filtered shelf
+ℹ Read safe plain text, moved between chapters, resumed with bookmark after reload
+ℹ Read both PDF pages, checked scan pixels and verified original file bytes
+ℹ Cancelled deletion, confirmed deletion, reloaded, restored backup and reopened saved passage
+ℹ No external requests, uploads, uncaught page errors or horizontal overflow
+✔ firefox library at 390px (10572.774447ms)
+ℹ Rejected unsupported file, imported Markdown, PDF and scan, filtered shelf
+ℹ Read safe plain text, moved between chapters, resumed with bookmark after reload
+ℹ Read both PDF pages, checked scan pixels and verified original file bytes
+ℹ Cancelled deletion, confirmed deletion, reloaded, restored backup and reopened saved passage
+ℹ No external requests, uploads, uncaught page errors or horizontal overflow
+✔ chromium origin policies, offline reload, private imports, navigation and settings (4180.980132ms)
+ℹ chromium 151.0.7922.34 at http://127.0.0.1:4173
+ℹ App response disallows external connections, inline scripts, framing and form submission
+ℹ Reloaded from cache offline, resumed section 2, searched a passage, retained text size and theme, imported and read PDF and Markdown offline
+ℹ 15 shell assets in cache. No book file or backup URLs cached.
+✔ firefox origin policies, offline reload, private imports, navigation and settings (7470.98694ms)
+ℹ firefox 153.0 at http://127.0.0.1:4173
+ℹ App response disallows external connections, inline scripts, framing and form submission
+ℹ Reloaded from cache offline, resumed section 2, searched a passage, retained text size and theme, imported and read PDF and Markdown offline
+ℹ 15 shell assets in cache. No book file or backup URLs cached.
+✔ chromium reader remains usable without browser speech (1435.486963ms)
+✔ chromium speech controls, chapter continuation and cloud voice consent (1624.5395ms)
+ℹ Read all words in chapter one, resumed at the changed speed and advanced to chapter two
+ℹ Required explicit remote voice approval and stopped speech on return to the library
+✔ firefox reader remains usable without browser speech (3821.63923ms)
+✔ firefox speech controls, chapter continuation and cloud voice consent (4502.694805ms)
+ℹ Read all words in chapter one, resumed at the changed speed and advanced to chapter two
+ℹ Required explicit remote voice approval and stopped speech on return to the library
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 66397.411399
+Exit code 0
+
+PASSED 2026-12-26T22:33:44.979260+00:00

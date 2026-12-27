@@ -1,0 +1,31 @@
+2026-12-26T22:31:55.667086+00:00 https://jehu-library-reader.vercel.app/
+Vercel deployment dpl_C7HqLzgjk4RWkpcwEaU5nd1QgYJK
+Application revision ab4ba76ae92df711f807b2b09e421a6f312866b1
+Local verification revision 777eb22dc6ce67c7e916f34f0fbc88e9059030d7
+Identical application sources. Each deployed SHA-256 below is checked against the corresponding local build file.
+PASS b5f52e5eba8007b16858c9ef7768bbc3aa6a63e8a516ff2a940fe7b0d29ef82b assets/dm-sans-latin-wght-normal-DZLx6dj7.woff2
+PASS d46dea70a28dad49ea7c0fbba90d44bb308e5a054706e785a5fe50f0a9c97f05 assets/index-C74Ora4k.js
+PASS e42fbb6884869d80c736719c3ea237dadf3b9192dfffdcb3674f18435a00e2e8 assets/index-CXNJeTtI.css
+PASS 7c297cffd6ee0ab7e65bad0c4536274e409b22fde602db46a926190691dfc82f assets/markdown.worker-DS8OeYUH.js
+PASS b3fe3244c75aac53f5e844e037b9e4fa4db0a73cc0248bfbbf8e63e774be5750 assets/pdf-Dtn7RWci.js
+PASS b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31 assets/pdf.worker.min-B5Yc7dP4.mjs
+PASS 6855b4dacb2658e9640dc7f8eff475bcbd1cefa6909ec3a96537161dff2fcfaa assets/source-serif-4-latin-wght-normal-Bkqotg1l.woff2
+PASS a0a828cd35399b00cc7758cfdea0c01643db1cab5cfbb39357e7ef44e4881691 cover-0.svg
+PASS ed920ea13ebed27b1caae495974e17f93be23e37d29567d3d626fa779e2dedc7 cover-1.svg
+PASS 2ed1a4e79f63ffb0f0a2f61f75b717f952070eaa0e02abfa912015a5ef6ddc44 cover-2.svg
+PASS 645dab22d24b7b959e904b6576d462a790f24860f49a24ea451402ebfdf58c5c cover-3.svg
+PASS 03683813f801fcfe0487ae7abb58815475622bead58aa276098148723397426e icon.svg
+PASS 8e52b79cc3d86a64fa74967b4fc9dfbc7f540572c22191147443eec458a7faaa index.html
+PASS 69c910fb6017e5eda9474195485ca9c4d6d323d0f6ac0dd80c4858558e86b80c landscape.svg
+PASS f88ec30df210b5c1da98b9788ca21a02d8d8aca14c98844d1934787d78f51eb2 manifest.webmanifest
+PASS 3a3f83069aa739f825eb5be33402b2679f3d0f1ced88c0da85c616bc2f6a9f0b sw.js
+Matching files 16 of 16
+content-security-policy: default-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; frame-src 'none'
+cross-origin-opener-policy: same-origin
+cross-origin-resource-policy: same-origin
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+referrer-policy: no-referrer
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-app-build: 2026-12-26
+x-content-type-options: nosniff
+x-frame-options: DENY

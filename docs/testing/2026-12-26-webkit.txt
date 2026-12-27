@@ -1,0 +1,13 @@
+2026-12-26 UTC | Linux Playwright WebKit 26.5 | 390 × 844, touch enabled
+Local production preview http://127.0.0.1:4173, index-Boo64Lla.js
+Temporary Debian dependencies were extracted under /tmp. No system install.
+PASSED  Shelf loaded. An unsupported text file opened the PDF/Markdown warning.
+FAILED  Touch run of tests/library.e2e.js timed out after 7 s waiting for the
+        warning's Close button to be visible, enabled and stable before tapping.
+FAILED  A separate mixed Markdown/PDF import probe did not find the synthetic
+        Two pages card within 3.5 s. The cause was not established.
+BLOCKED Reading, bookmarking and reload checks in WebKit.
+This Linux test does not establish behavior on an iPhone or iOS Safari.
+
+Updated 2026-12-27 UTC. The cause was isolated and fixed. See
+2026-12-27-webkit-retest.txt for the passing local and production retests.
