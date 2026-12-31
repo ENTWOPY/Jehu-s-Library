@@ -1,7 +1,7 @@
 # Jehu's Library: agent instructions
 
 Created: 2026-12-11
-Updated: 2026-12-27 UTC
+Updated: 2026-12-31 UTC
 
 ## Start here
 
@@ -24,6 +24,12 @@ Explicit user instructions take precedence over project conventions and skill de
 - Ask about personal preferences, spending and consequential product trade-offs. Give a recommended answer. Keep discussions focused on one decision at a time; do not repeat already settled questions.
 - Keep plans short. Do not launch into tutorials or write application code when the owner only asks for analysis. Once implementation is authorized, complete it without repeatedly asking permission for routine reversible steps.
 - Work efficiently, but never trade away necessary verification to appear fast.
+
+## Reproducing a reader issue
+
+- Record the branch, revision, browser and device. Use a disposable book with the same file format and the shortest passage that reproduces the issue. Keep the original book and reading history private.
+- Separate the steps for importing, reopening, reading offline and playing speech. For example, if a chapter opens offline but speech stops, record the selected voice and the last successful step. Check device-specific behavior on the affected device when available.
+- Link the relevant test receipt in the handoff and identify the next unverified step. See the [reader guide](README.md) for the local checks and the current feature set.
 
 ## Evidence before conclusions
 
