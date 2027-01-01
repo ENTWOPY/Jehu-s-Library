@@ -1,0 +1,83 @@
+// Created 2027-01-01. Optional real source samples are downloaded independently through the source UI.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { chromium } from 'playwright'
+const start=process.env.LIBRARY_URL||'http://localhost:4173'
+const opts=process.env.DISCOVERY_CHROMIUM_EXECUTABLE?{executablePath:process.env.DISCOVERY_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']}:{}
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+const expected={pdf:'c9534d54e5d16ae5ebe82304e33e7cee405e64d30d687344b2de12ee79885944',txt:'2b97b7f8aad508649481d8dd4f6b54f9b965ddb3ba634e9151c815f537b49e42',epub:'b6e688812023020349c0ea0810d1932709c56ce8d34a53cc966922da445ddcd1'}
+test('source result actions accurately distinguish direct import from external PDF and unsupported formats',async t=>{
+  const browser=await chromium.launch(opts);t.after(()=>browser.close())
+  const page=await browser.newPage({viewport:{width:390,height:844}})
+  await page.goto(start)
+  const search=page.locator('#search')
+  await search.waitFor()
+  await search.fill('The Essence of Software Engineering')
+  await page.getByRole('button',{name:'Search free sources'}).click()
+  const oapen=page.locator('#oapen-results')
+  const card=oapen.locator('.source-edition').filter({hasText:'The Essence of Software Engineering'})
+  await card.waitFor()
+  assert.equal(await card.getByRole('link',{name:'Open free PDF'}).getAttribute('href'),'https://library.oapen.org/bitstream/20.500.12657/27814/1/1002191.pdf')
+  assert.equal(await card.getByRole('link',{name:'Edition details'}).getAttribute('href'),'https://library.oapen.org/handle/20.500.12657/27814')
+  assert.equal(await card.getByRole('link',{name:'Open free PDF'}).getAttribute('target'),'_blank')
+  assert.equal(await card.getByRole('button',{name:'Add & read'}).count(),0)
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await search.fill('Frankenstein')
+  await page.getByRole('button',{name:'Search free sources'}).click()
+  const reviewed=page.locator('#dialog > .source-edition')
+  assert.equal(await reviewed.count(),3)
+  assert.match(await reviewed.nth(0).innerText(),/TXT is not yet supported/)
+  assert.match(await reviewed.nth(1).innerText(),/EPUB is not yet supported/)
+  assert.equal(await reviewed.nth(2).getByRole('link',{name:'Open source'}).getAttribute('href'),'https://manycopies.org/library/?q=10.1371%2Fjournal.pone.0330217')
+  assert.equal(await reviewed.nth(2).getByRole('link',{name:'Open source'}).getAttribute('target'),'_blank')
+  assert.equal(await reviewed.getByRole('button',{name:'Add & read'}).count(),0)
+  assert.equal(await page.getByRole('link',{name:'Search Many Copies (Project Gutenberg)'}).getAttribute('href'),'https://manycopies.org/library/?q=Frankenstein&source=gutenberg')
+})
+test('actual Many Copies open PDF imports unchanged and reopens offline; TXT and EPUB cannot import',{
+  skip: !process.env.AUDIT_MANYCOPIES_PDF||!process.env.AUDIT_GUTENBERG_TXT||!process.env.AUDIT_GUTENBERG_EPUB
+},async t=>{
+  const pdf=await readFile(process.env.AUDIT_MANYCOPIES_PDF)
+  const txt=await readFile(process.env.AUDIT_GUTENBERG_TXT)
+  const epub=await readFile(process.env.AUDIT_GUTENBERG_EPUB)
+  assert.equal(hash(pdf),expected.pdf);assert.equal(hash(txt),expected.txt);assert.equal(hash(epub),expected.epub)
+  const browser=await chromium.launch(opts);t.after(()=>browser.close())
+  const context=await browser.newContext({viewport:{width:390,height:844}})
+  const page=await context.newPage()
+  await page.goto(start)
+  await page.getByText('Ready for offline reading').waitFor({timeout:30000})
+  const discover=async()=>{
+    await page.locator('#search').fill('Frankenstein')
+    await page.getByRole('button',{name:'Search free sources'}).click()
+  }
+  await discover()
+  const [wrong]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Add downloaded file'}).click()])
+  await wrong.setFiles([{name:'Frankenstein.txt',mimeType:'text/plain',buffer:txt},{name:'Frankenstein.epub',mimeType:'application/epub+zip',buffer:epub}])
+  await page.getByText('0 books added',{exact:true}).waitFor()
+  assert.match(await page.locator('#dialog').innerText(),/Frankenstein.txt.*Choose a PDF or Markdown/s)
+  assert.match(await page.locator('#dialog').innerText(),/Frankenstein.epub.*Choose a PDF or Markdown/s)
+  await page.getByRole('button',{name:'Close',exact:true}).click()
+  await discover()
+  const [right]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Add downloaded file'}).click()])
+  await right.setFiles({name:'PMC12412986.pdf',mimeType:'application/pdf',buffer:pdf})
+  const card=page.locator('.book').filter({hasText:'Frankenstein, thematic analysis'})
+  await card.waitFor({timeout:30000})
+  assert.equal(await card.count(),1)
+  await card.locator('.open').click()
+  await page.locator('#reader').waitFor()
+  assert.match(await page.title(),/Frankenstein, thematic analysis/)
+  await context.setOffline(true)
+  await page.getByRole('button',{name:'Back to library'}).click()
+  await page.locator('#search').waitFor()
+  await page.reload()
+  await card.waitFor()
+  await card.locator('.more').click()
+  const [original]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download original'}).click()])
+  const saved=await readFile(await original.path())
+  assert.equal(saved.length,pdf.length);assert.equal(hash(saved),expected.pdf)
+  if(await page.locator('#dialog[open]').isVisible())await page.getByRole('button',{name:'Close',exact:true}).click()
+  await card.locator('.open').click()
+  await page.locator('#reader').waitFor()
+  assert.match(await page.title(),/Frankenstein, thematic analysis/)
+})
