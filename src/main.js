@@ -6,6 +6,7 @@ import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook } from '.
 import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
 import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
+import { searchCatalog, safePdf, safeLicense } from './catalog.js'
 import { read, leave } from './reader.js'
 
 if(import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -86,8 +87,11 @@ function sourceLink(url,label) {
 }
 function freeSources(search) {
   const matches=reviewedEditions(search)
+  const request=new AbortController()
   modal('Search free sources',
-    '<p>Many Copies · checked 1 January 2027. Your search stays in this browser until you open a source link.</p>'+
+    '<p>Search for free full books by title, author, ISBN or DOI. Only public catalog chunks load from this app; search text is not sent to book providers.</p>'+
+    '<section id="oapen-results" aria-live="polite"><p>Searching OAPEN’s open-access academic book catalog…</p></section><hr>'+
+    '<h3>Many Copies · reviewed editions</h3>'+
     '<p class="fine">Only individually reviewed editions are listed here. The wider archive contains works with uncertain permissions. No automatic downloading is enabled.</p>'+
     (matches.length?matches.map(item=>
       '<article class="source-edition"><strong>'+esc(item.title)+'</strong>'+
@@ -100,6 +104,23 @@ function freeSources(search) {
     '<p class="fine">Download only editions you have permission to use. PDF and Markdown files can be added manually to your private library.</p>'+
     '<button class="secondary" id="add-downloaded">Add downloaded file</button>')
   $('#add-downloaded').onclick=()=>{close();$('#files').click()}
+  const results=$('#oapen-results')
+  const dialog=$('#dialog')
+  dialog.addEventListener('close',()=>request.abort(),{once:true})
+  searchCatalog(search,request.signal).then(result=>{
+    if(!results.isConnected||request.signal.aborted)return
+    if(result.short){results.textContent='Enter at least two letters or digits to search OAPEN.';return}
+    const summary='<p class="fine">OAPEN catalog snapshot '+esc(result.snapshot)+' · '+result.count.toLocaleString()+' licensed whole books. '+(result.matched>30?'Showing the first 30 of '+result.matched+' matches. ':'')+'Individual link availability can change.</p>'
+    results.innerHTML='<h3>Open-access books (OAPEN)</h3>'+summary+
+      (result.rows.length?result.rows.map(item=>
+      '<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc([item.author,item.publisher,item.year].filter(Boolean).join(' · '))+' · PDF</p>'+
+      '<p>Full-text open access listed by OAPEN · '+sourceLink(safeLicense(item.license),'Edition license')+'</p>'+
+      sourceLink('https://library.oapen.org/handle/'+item.handle,'Edition details')+' · '+sourceLink(safePdf(item.pdf,item.handle),'Open free PDF')+
+      '<p class="fine">Download the original, then use Add downloaded file below. No automatic download.</p></article>').join(''):
+      '<p>No full-book matches in the current OAPEN catalog. Try a shorter title, author or ISBN. Not every book or manual has a free edition.</p>')
+  }).catch(()=>{
+    if(results.isConnected&&!request.signal.aborted)results.textContent='OAPEN catalog is unavailable right now (offline or not built). Your local books and reviewed Many Copies entries still work.'
+  })
 }
 function paint() {
   document.title='Jehu’s Library'

@@ -11,3 +11,6 @@ playwright-report/
 test-results/
 public/landscape.svg
 public/cover-*.svg
+
+public/catalog/
+public/catalog-building/

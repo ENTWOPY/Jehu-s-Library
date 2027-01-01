@@ -7,7 +7,7 @@ const dist = 'dist'
 const files = await readdir(dist, { recursive: true, withFileTypes: true })
 const paths = files.filter(f => f.isFile())
   .map(f => join(f.parentPath, f.name).slice(dist.length + 1))
-  .filter(path => path !== 'sw.js')
+  .filter(path => path !== 'sw.js' && !path.startsWith('catalog/') && !path.startsWith('catalog-building/'))
   .sort()
 if (!paths.includes('index.html')) throw new Error('Build the library before creating the offline cache.')
 
