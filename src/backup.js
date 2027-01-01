@@ -2,7 +2,7 @@
 // 8 ASCII magic bytes, big-endian uint32 manifest length, 64 ASCII hex
 // SHA-256 of the UTF-8 JSON manifest, manifest, then originals in order.
 import { parseBook, validateFile } from './books.js'
-import { addBook, getBook, hashFile, listBooks } from './storage.js'
+import { addBook, getBook, hashFile, listBooks } from './library-store.js'
 
 const magic = 'JEHUBK01'
 const headerSize = 8 + 4 + 64

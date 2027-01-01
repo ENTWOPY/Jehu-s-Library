@@ -1,8 +1,8 @@
 # Jehu’s Library prototype
 
-Created 2026-12-26 UTC. Experimental edition branch, 2027-01-01.
+Created 2026-12-26 UTC. Cloud-first experimental branch, 2027-01-01.
 
-**This branch is not the released prototype.** See [experimental comparison and test receipt](docs/testing/2027-01-01-epub-experiment.md) and keep its origin/browser data separate when evaluating.
+**This branch is not the released prototype. It requires a configured private Supabase test project to save cloud books.** See [experimental comparison and test receipt](docs/testing/2027-01-01-epub-experiment.md) and keep its origin/browser data separate when evaluating. See [cloud-first setup and verification](docs/testing/2027-01-01-cloud-first.md).
 
 **[2026-12-28 fixes and before/after screenshots](docs/testing/2026-12-28-reader-fixes.md)**
 
@@ -21,7 +21,7 @@ Open the same address in your regular browser each time. You can start with a sa
 
 ## Keep your books safe
 
-Books, bookmarks and reading progress live in this browser profile. The site hosts the reader. It has no book upload service, user accounts, cloud sync or AI chat. Anyone with access to your unlocked browser profile can read your library. Clearing site data, using private browsing or running out of device storage can cause data loss.
+With a configured owner account, new books and reading metadata live in private Supabase storage. The browser fetches the original temporarily for reading; choose **Save for offline** to persist a copy on that device, and **Remove offline copy** to remove the pin without deleting the cloud original. Existing local-only books remain on the device unless explicitly copied to cloud and their old copy explicitly removed. Cloud deployment has not been authorized or verified against real Supabase. Access to the unlocked browser profile (especially an offline pin) is still sensitive.
 
 Keep the original files. Use **Backup → Export backup** regularly. The unencrypted `.jehu` file contains your books and reading data. Transfer it privately and use **Backup → Restore from backup** on another device. Restore adds missing books and skips exact duplicates, including their saved places. It does not merge progress between devices.
 
@@ -29,7 +29,7 @@ Import limits are 50 MiB and 1,500 pages for PDF, 20 MiB compressed EPUB (80 MiB
 
 ## Project handoff
 
-For this experiment, continue on `codex/library-direct-import-epub-experiment`, preserving the audited baseline at `codex/manycopies-source-2027-01-01`. Keep the prototype off `main`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
+For this experiment, continue on `codex/library-cloud-first-storage`, preserving the original download and audited baseline branches. Cloud deletion is disabled pending safe concurrency and cleanup verification. Keep the prototype off `main`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
 
 ```text
 Vercel serves static app files

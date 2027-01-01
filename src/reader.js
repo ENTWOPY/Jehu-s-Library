@@ -2,7 +2,7 @@
 import { $, escape as esc, icon, button, toast, modal, close, pref, remember } from './ui.js'
 import { createSpeech } from './speech.js'
 import { openPdf } from './books.js'
-import { updateBook } from './storage.js'
+import { updateBook } from './library-store.js'
 import { approvedForDigest, gutenbergNotice } from './direct-download.js'
 
 let cleanup

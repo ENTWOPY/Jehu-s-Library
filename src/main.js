@@ -2,7 +2,7 @@
 import './styles.css'
 import { $, escape as esc, icon, button, toast, modal, close, showError, download, pref, remember } from './ui.js'
 import { parseBook, validateFile } from './books.js'
-import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook } from './storage.js'
+import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook, getMetadata, initLibrary, libraryState, signIn, signOut, requireCloud, saveOffline, removeOffline, migrateLocal, removeLegacyCopy, clearRecent, localMode } from './library-store.js'
 import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
 import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
@@ -28,7 +28,7 @@ function header() {
     '<a href="#" id="home"><img src="/icon.svg" width="38" height="38" alt="">Jehu’s Library</a>'+
     '<nav class="row"><button id="library" class="'+(!bookmarks?'active':'')+'">'+icon('Library')+'Library</button>'+
     '<button id="bookmarks" class="'+(bookmarks?'active':'')+'">'+icon('Bookmark')+'Bookmarks</button></nav>'+
-    '<div class="row actions"><button id="backup" title="Backup and restore" aria-label="Backup and restore">'+icon('HardDrive',20)+'<span>Backup</span></button>'+
+    '<div class="row actions">'+(!localMode?'<button id="account" title="Cloud account" aria-label="Cloud account">'+icon('LockKeyhole',20)+'<span>Cloud</span></button>':'')+'<button id="backup" title="Backup and restore" aria-label="Backup and restore">'+icon('HardDrive',20)+'<span>Backup</span></button>'+
     (bookmarks || books.some(b=>b.lastRead && b.progress<100) ? add:'')+'</div></div></header>'
 }
 function hero() {
@@ -59,7 +59,7 @@ function card(b) {
   return '<article class="book" data-id="'+b.id+'"><button class="open" aria-label="Open '+esc(b.title)+'">'+
     '<span class="cover art'+art+'"><span class="cover-title">'+esc(b.title)+'</span></span>'+
     '<span class="caption"><span class="title">'+esc(b.title)+'</span>'+
-    '<span class="details">'+esc(b.author ? b.author+(index<0?' · '+subtitle:'') : subtitle)+(b.lastRead?' · '+Math.floor(b.progress)+'%':'')+'</span></span></button>'+
+    '<span class="details">'+esc(b.author ? b.author+(index<0?' · '+subtitle:'') : subtitle)+(b.location==='cloud'?' · '+(b.pinned?'Offline copy':'Cloud'):!localMode&&b.location==='legacy'?' · Local legacy':'')+(b.lastRead?' · '+Math.floor(b.progress)+'%':'')+'</span></span></button>'+
     (b.sample===undefined?'<button class="square more" title="Book options" aria-label="Options for '+esc(b.title)+'">'+icon('Ellipsis',21)+'</button>':'')+'</article>'
 }
 function showBooks(){
@@ -98,7 +98,7 @@ function freeSources(search) {
   const direct=directMatches(search)
   modal('Search free sources',
     '<p>Search for free full books by title, author, ISBN or DOI. Only public catalog chunks load from this app; search text is not sent to book providers.</p>'+
-    (direct.length?'<section id="direct-results"><h3>Download inside the app</h3>'+
+    (direct.length?'<section id="direct-results"><h3>Save to library</h3>'+
       direct.map(item=>'<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc(item.author)+' · '+esc(item.format)+' · '+size(item.bytes)+(item.pages?' · '+item.pages+' pages':'')+'</p>'+
         '<p>'+esc(item.licenseLabel)+' · '+sourceLink(item.license,'License')+' · '+sourceLink(item.source,'Official source')+'</p>'+
         (item.id.startsWith('pg84-')?'<p class="fine">'+esc(gutenbergNotice)+'</p>':'')+
@@ -116,20 +116,24 @@ function freeSources(search) {
     sourceLink(gutenbergSearchUrl(search),'Search Many Copies (Project Gutenberg)')+
     '<p class="fine">Download only editions you have permission to use. PDF, EPUB, TXT and Markdown files can be added manually to your private library.</p>'+
     '<button class="secondary" id="add-downloaded">Add downloaded file</button>')
-  $('#add-downloaded').onclick=()=>{close();$('#files').click()}
+  $('#add-downloaded').onclick=()=>{try{requireCloud();close();$('#files').click()}catch(e){showError(e)}}
   const directButtons=[...document.querySelectorAll('.direct-import')]
   if(directButtons.length){
     const activate=available=>{
       if(request.signal.aborted)return
       for(const button of directButtons){
         if(!button.isConnected)continue
-        const good=available.has(button.dataset.edition)
+        const edition=directEdition(button.dataset.edition)
+        const saved=books.find(b=>b.id===edition.digest)
+        const state=libraryState()
+        const good=!!saved||available.has(button.dataset.edition)&&(localMode||state.session&&!state.offline&&!state.cloudUnavailable)
         button.disabled=!good
-        button.parentElement.querySelector('.direct-status').textContent=good?'Verified complete '+directEdition(button.dataset.edition).format+' · stored privately after downloading.':'Direct copy unavailable; use its official source.'
+        button.textContent=saved?'Read saved copy':'Add & read'
+        button.parentElement.querySelector('.direct-status').textContent=saved?'Already in your library. No repeat source download.':good?(localMode?'Verified complete file · stored privately in browser.':'Verified complete file · stored in your private cloud library.'):!localMode&&!state.session?'Sign in to your cloud library first.':'Direct copy unavailable; use its official source.'
         if(good)button.onclick=()=>{request.abort();addDirectBook(button.dataset.edition).catch(showError)}
       }
     }
-    availableDirectEditions(request.signal).then(activate).catch(()=>activate(new Set()))
+    activate(new Set());availableDirectEditions(request.signal).then(activate).catch(()=>activate(new Set()))
   }
   const results=$('#oapen-results')
   const dialog=$('#dialog')
@@ -153,6 +157,10 @@ async function addDirectBook(id) {
   if(busy)return
   const edition=directEdition(id)
   if(!edition)return
+  // Check the digest before any provider request; saved editions open directly.
+  const existing=books.find(b=>b.id===edition.digest)
+  if(existing){close();return openBook(existing.id)}
+  requireCloud()
   busy=true
   const controller=new AbortController()
   const timeout=setTimeout(()=>controller.abort(new Error('The download timed out.')),120000)
@@ -164,18 +172,22 @@ async function addDirectBook(id) {
   dialog.addEventListener('close',onClose,{once:true})
   $('#cancel-direct').onclick=cancel
   try {
+    const existingRemote=await getMetadata(edition.digest)
+    controller.signal.throwIfAborted()
+    if(existingRemote){saved={book:existingRemote,duplicate:true}}else{
     const file=await downloadApprovedFile(id,controller.signal,n=>{if($('progress'))$('progress').value=n})
     controller.signal.throwIfAborted()
     clearTimeout(timeout)
     validateFile(file)
-    $('#loading').textContent='Preparing the verified '+edition.format+' for offline reading…'
+    $('#loading').textContent='Preparing the verified '+edition.format+'…'
     $('progress').value=0
     const parsed=await parseBook(file,n=>{if($('progress'))$('progress').value=n})
     controller.signal.throwIfAborted()
     if(edition.pages && parsed.sections.length!==edition.pages)throw Error('The PDF page count does not match the reviewed edition.')
     $('#cancel-direct').disabled=true
-    $('#loading').textContent='Saving the book privately…'
+    $('#loading').textContent=localMode?'Saving in this browser…':'Saving to your private cloud library…'
     saved=await addBook(file,parsed,{title:edition.title,author:edition.author})
+    }
   }catch(e){
     if(controller.signal.aborted){close();toast(controller.signal.reason?.message==='The download timed out.'?'Download timed out. No partial book was saved.':'Download cancelled. No partial book was saved.')}
     else showError(e)
@@ -187,7 +199,7 @@ async function addDirectBook(id) {
   if(saved){
     close();query='';bookmarks=sampleMode=false
     await home()
-    toast(saved.duplicate?'Already in your library.':'Added for offline reading.')
+    toast(saved.duplicate?'Already in your library.':localMode?'Added for offline reading.':'Added to your cloud library.')
     await openBook(saved.book.id)
   }
 }
@@ -201,10 +213,16 @@ function paint() {
     '<label class="sort" title="Sort books">'+icon('ArrowUpDown',19)+'<select id="sort" aria-label="Sort books"><option value="recent">Recent</option><option value="title">Title A to Z</option><option value="new">Newest first</option></select></label>'+
     (bookmarks?'':'<div class="view row">'+button('grid','LayoutGrid','Grid view','aria-pressed="'+grid+'"')+button('list','List','List view','aria-pressed="'+!grid+'"')+'</div>')+
     '</div></div><section id="shelf" aria-label="'+title+'"></section>'+
-    '<footer class="row spread"><span>'+icon('LockKeyhole',15)+' Saved in this browser only</span><span id="offline"></span>'+
+    '<footer class="row spread"><span>'+icon('LockKeyhole',15)+' '+(localMode?'Saved in this browser only':'Cloud library · offline copies only by request')+'</span><span id="offline"></span>'+
     (imported&&!bookmarks?'<button id="samples">'+(sampleMode?'My books':'Sample books')+'</button>':'')+'</footer></main>'
+  if(!localMode){
+    const state=libraryState()
+    const status=!state.configured?'Cloud setup required: configure your Supabase project.':state.owner&&state.offline?'Offline mode: your pinned books are on this device.':!state.session?'Sign in to your cloud account to add books.':state.cloudUnavailable?'Cloud unavailable. Only explicitly saved offline books and legacy local copies are available.':'Cloud library connected. Books stay in the cloud unless you choose Save for offline.'
+    app.querySelector('main').insertAdjacentHTML('afterbegin','<p id="cloud-status" class="fine">'+esc(status)+'</p>')
+    $('#account').onclick=accountMenu
+  }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
-    navigator.serviceWorker.ready.then(()=>{ if($('#offline'))$('#offline').textContent='Ready for offline reading' })
+    navigator.serviceWorker.ready.then(()=>{ if($('#offline'))$('#offline').textContent=localMode?'Ready for offline reading':'Reader shell ready offline' })
   }
   const select=next=>{bookmarks=next;sampleMode=false;query='';paint();scrollTo(0,0)}
   $('#home').onclick=e=>{e.preventDefault();select(false)}
@@ -213,7 +231,7 @@ function paint() {
   if($('#samples')) $('#samples').onclick=()=>{sampleMode=!sampleMode;query='';paint()}
   if($('#resume')) $('#resume').onclick=e=>openBook(e.currentTarget.dataset.id)
   $('#backup').onclick=backupMenu
-  document.querySelectorAll('.add').forEach(b=>b.onclick=()=>$('#files').click())
+  document.querySelectorAll('.add').forEach(b=>b.onclick=()=>{try{requireCloud();$('#files').click()}catch(e){showError(e)}})
   $('#search').oninput=e=>{query=e.target.value;showBooks()}
   $('#sort').value=sorting
   $('#sort').onchange=e=>{sorting=e.target.value;showBooks()}
@@ -240,7 +258,10 @@ async function openBook(id,pos) {
   } catch(e) {showError(e)}
   finally {busy=false}
 }
-window.onpopstate=()=>{close();home().catch(showError)}
+window.onpopstate=()=>{clearRecent();close();home().catch(showError)}
+window.addEventListener('jehu-account-changed',()=>{if($('#reader')){leave();history.replaceState(null,'',location.pathname);home().catch(showError)}else if(!$('#dialog').open)home().catch(showError)})
+window.addEventListener('online',()=>{if(!$('#reader')&&!$('#dialog').open)home().catch(showError)})
+window.addEventListener('offline',()=>{if(!$('#reader')&&!$('#dialog').open)home().catch(showError)})
 async function openSample(sample) {
   if(busy)return
   busy=true
@@ -252,13 +273,39 @@ async function openSample(sample) {
   } catch(e){showError(e)}
   finally {busy=false}
 }
+function accountMenu(){
+  const state=libraryState()
+  if(!state.configured){modal('Cloud library setup','<p>This branch needs a configured Supabase project and owner account. Existing local books remain readable. New imports are not saved to the device automatically.</p>');return}
+  if(state.session||state.owner){
+    modal('Cloud account','<p>Signed in as '+esc(state.session?.user?.email||'library owner')+'.</p><p>Offline copies are accessible in this browser while signed in. Sign out hides the private shelf and offline copies.</p><button id="signout" class="secondary">Sign out</button>')
+    $('#signout').onclick=async()=>{try{await signOut();close();await home()}catch(e){showError(e)}}
+    return
+  }
+  modal('Sign in to your library','<form id="signin"><label>Email<input id="email" type="email" required autocomplete="username"></label><label>Password<input id="password" type="password" required autocomplete="current-password"></label><button class="primary">Sign in</button></form><p class="fine">Use your existing Supabase owner account. This app does not create accounts.</p>')
+  $('#signin').onsubmit=async e=>{e.preventDefault();const email=$('#email').value,password=$('#password').value;$('#signin button').disabled=true;try{await signIn(email,password);close();await home()}catch(err){showError(err)}}
+}
 function options(b) {
   modal('Book details','<form id="edit"><label>Title<input id="name" required maxlength="512" value="'+esc(b.title)+'"></label>'+
     '<label>Author<input id="author" maxlength="512" value="'+esc(b.author)+'"></label>'+
     '<p>'+esc(b.fileName)+' · '+size(b.size)+' · '+b.sectionCount+(b.format==='PDF'?' pages':' sections')+'</p>'+
     (b.warning?'<p>'+esc(b.warning)+'</p>':'')+
     '<button class="primary">Save details</button></form><hr><button class="option" id="download">'+icon('Download')+'Download original</button>'+
-    '<button class="option danger" id="delete">'+icon('Trash2')+'Delete from library</button>')
+    (!localMode && b.location==='cloud'?'<button class="option" id="pin">'+icon('Download')+(b.pinned?'Remove offline copy':'Save for offline')+'</button><p class="fine">'+(b.pinned?'Removes only the downloaded device copy.':'Keeps a private copy on this device for reading without connection.')+'</p>':'')+
+    (!localMode && b.location==='legacy'?'<button class="option" id="migrate">'+icon('Upload')+'Copy to cloud library</button><p class="fine">Your existing local copy is preserved.</p>':'')+
+    (b.legacyCopy?'<button class="option" id="remove-legacy">'+icon('Trash2')+'Remove old local copy</button><p class="fine">Keeps the verified cloud original and any explicit offline pin.</p>':'')+
+    (b.location==='cloud'?'<p class="fine">Cloud deletion is temporarily disabled while safe concurrent deletion is being validated.</p>':'<button class="option danger" id="delete">'+icon('Trash2')+'Delete from library</button>'))
+  if($('#pin'))$('#pin').onclick=async()=>{
+    modal(b.pinned?'Removing offline copy':'Saving for offline','<p>Please wait…</p>',true)
+    try{if(b.pinned)await removeOffline(b.id);else await saveOffline(b.id);close();await home();toast(b.pinned?'Offline copy removed; cloud book kept.':'Saved for offline on this device.')}catch(e){showError(e)}
+  }
+  if($('#remove-legacy'))$('#remove-legacy').onclick=()=>{
+    modal('Remove old device copy?','<p>We will verify the cloud original first. Only the legacy device copy is removed; the cloud original and offline pin are unchanged.</p><button class="primary" id="confirm-legacy">Verify cloud and remove local</button>')
+    $('#confirm-legacy').onclick=async()=>{try{await removeLegacyCopy(b.id);close();await home();toast('Old device copy removed.')}catch(e){showError(e)}}
+  }
+  if($('#migrate'))$('#migrate').onclick=async()=>{
+    modal('Copying local book to cloud','<p>Please wait. Your original local copy will not be deleted.</p>',true)
+    try{await migrateLocal(b.id);close();await home();toast('Copied to cloud library; legacy copy preserved.')}catch(e){showError(e)}
+  }
   $('#edit').onsubmit=async e=>{
     e.preventDefault()
     if(!$('#name').value.trim())return $('#name').focus()
@@ -271,19 +318,19 @@ function options(b) {
       download(blob,/\.(md|markdown|pdf|epub|txt)$/i.test(safe)?safe:safe+'.'+b.format.toLowerCase())
     } catch(err){showError(err)}
   }
-  $('#delete').onclick=()=>{
-    modal('Delete this book?','<p>“'+esc(b.title)+'”, its saved place and bookmarks will be removed from this browser. Your original file is untouched.</p>'+
+  if($('#delete'))$('#delete').onclick=()=>{
+    modal('Delete this book?','<p>“'+esc(b.title)+'”, its saved place and bookmarks will be removed '+(b.location==='cloud'?'from your cloud library and this device’s offline copy.':'from this browser. Your original file is untouched.')+'</p>'+
       '<div class="row"><button class="secondary" id="cancel">Cancel</button><button class="primary red" id="confirm">Delete book</button></div>')
     $('#cancel').onclick=close
     $('#confirm').onclick=async()=>{
-      try {await deleteBook(b.id);close();await home();toast('Book deleted from this browser.')}catch(err){showError(err)}
+      try {await deleteBook(b.id);close();await home();toast(b.location==='cloud'?'Cloud book deleted.':'Book deleted from this browser.')}catch(err){showError(err)}
     }
   }
 }
 function backupMenu(){
   const bytes=books.reduce((n,b)=>n+b.size,0)
   modal('Backup and restore','<p>'+books.length+' saved '+(books.length===1?'book':'books')+' · '+size(bytes)+'</p>'+
-    '<p>Books, bookmarks and progress stay in this browser. Clearing site data can erase them. Export a private copy before switching browsers or devices.</p>'+
+    '<p>Cloud books use your private account. Legacy local books and explicit offline copies stay on this device. Export a private backup when needed.</p>'+
     '<button class="option" id="export" '+(!books.length?'disabled':'')+'>'+icon('Download')+'Export backup</button>'+
     '<button class="option" id="import">'+icon('Upload')+'Restore from backup</button>'+
     '<p class="fine">Your .jehu file includes the original books and is unencrypted. Keep it private. Restoring adds missing books and leaves existing copies unchanged.</p>')
@@ -299,6 +346,7 @@ function backupMenu(){
 }
 async function handleFiles(files, restore=false) {
   if(!files.length||busy||$('#reader'))return
+  try{requireCloud()}catch(e){showError(e);return}
   busy=true
   let added=0, duplicates=0
   const errors=[]
@@ -341,4 +389,4 @@ window.ondrop=e=>{
 }
 history.scrollRestoration='manual'
 if(location.hash) history.replaceState(null,'',location.pathname)
-home().catch(showError)
+initLibrary().then(home).catch(e=>{paint();showError(e)})
