@@ -5,6 +5,7 @@ import { parseBook, validateFile } from './books.js'
 import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook } from './storage.js'
 import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
+import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
 import { read, leave } from './reader.js'
 
 if(import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -68,7 +69,9 @@ function showBooks(){
   const shelf=$('#shelf')
   shelf.className=bookmarks?'marks':grid?'grid':'list'
   shelf.innerHTML=items.length?items.map(card).join(''):'<div class="empty">'+icon(q?'Search':'Bookmark',32)+'<h2>'+
-    (q?'No matches':'No bookmarks yet')+'</h2><p>'+(q?'Try a different search.':'Open a book and tap the bookmark to save your place.')+'</p></div>'
+    (q?'No matches':'No bookmarks yet')+'</h2><p>'+(q?'Try a different search.':'Open a book and tap the bookmark to save your place.')+'</p>'+
+    (q&&!bookmarks?'<button id="free-sources" class="secondary">Search free sources</button>':'')+'</div>'
+  if($('#free-sources')) $('#free-sources').onclick=()=>freeSources(query)
   shelf.onclick=e=>{
     const el=e.target.closest('[data-id]')
     if(!el) return
@@ -77,6 +80,26 @@ function showBooks(){
     if(id.startsWith('sample')) return openSample(samples[Number(id.slice(6))])
     openBook(id,section!==undefined?{section:+section,block:+block}:undefined)
   }
+}
+function sourceLink(url,label) {
+  return '<a class="source-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'
+}
+function freeSources(search) {
+  const matches=reviewedEditions(search)
+  modal('Search free sources',
+    '<p>Many Copies · checked 1 January 2027. Your search stays in this browser until you open a source link.</p>'+
+    '<p class="fine">Only individually reviewed editions are listed here. The wider archive contains works with uncertain permissions. No automatic downloading is enabled.</p>'+
+    (matches.length?matches.map(item=>
+      '<article class="source-edition"><strong>'+esc(item.title)+'</strong>'+
+      '<p>'+esc(item.author)+' · '+esc(item.language)+' · '+esc(item.format)+' · '+size(item.size)+'</p>'+
+      '<p>'+esc(item.rights)+' '+sourceLink(item.rightsUrl,'Rights and official source')+'</p>'+
+      '<p>'+esc(item.reason)+'</p>'+sourceLink(item.sourceUrl,'Open source')+'</article>').join(''):
+      '<p>No reviewed editions match this search.</p>')+
+    '<hr><p>Want to look further? Open the Project Gutenberg portion of Many Copies. This sends just the search text to that site; verify any new edition before downloading.</p>'+
+    sourceLink(gutenbergSearchUrl(search),'Search Many Copies (Project Gutenberg)')+
+    '<p class="fine">Download only editions you have permission to use. PDF and Markdown files can be added manually to your private library.</p>'+
+    '<button class="secondary" id="add-downloaded">Add downloaded file</button>')
+  $('#add-downloaded').onclick=()=>{close();$('#files').click()}
 }
 function paint() {
   document.title='Jehu’s Library'
