@@ -75,7 +75,7 @@ const timestamp = (x, fallback) => Number.isSafeInteger(x) && x >= 0 && x <= 864
 
 function safeFileName(name, format) {
   const raw = clean(name, 512).replace(/[\\/]/g, '_')
-  const expected = format === 'PDF' ? /\.pdf$/i : /\.(md|markdown)$/i
+  const expected = ({PDF:/\.pdf$/i, EPUB:/\.epub$/i, TXT:/\.txt$/i, MD:/\.(md|markdown)$/i})[format]
   if (expected.test(raw)) return raw
   return (raw.slice(0, 507) || 'book') + '.' + format.toLowerCase()
 }
@@ -126,7 +126,7 @@ export async function getBook(id) {
         if (!payload) throw new Error('Book data is missing. Restore your backup.')
         // Older saves used Blob. Rebuild new originals from bytes for WebKit
         // profiles that permit IndexedDB but reject file-backed Blob records.
-        const type = row.format === 'PDF' ? 'application/pdf' : 'text/markdown'
+        const type = ({PDF:'application/pdf', EPUB:'application/epub+zip', TXT:'text/plain', MD:'text/markdown'})[row.format]
         const blob = payload.blob ?? new Blob([payload.bytes], { type })
         finish({ ...visible(row), blob, sections: payload.sections })
       })
@@ -145,7 +145,7 @@ export async function hashFile(blob) {
 }
 
 export async function addBook(file, parsed, extras = {}) {
-  if (!['MD', 'PDF'].includes(parsed?.format) || !Array.isArray(parsed.sections) || !parsed.sections.length) {
+  if (!['MD', 'PDF', 'EPUB', 'TXT'].includes(parsed?.format) || !Array.isArray(parsed.sections) || !parsed.sections.length) {
     throw new Error('Cannot save a book without a recognized format and sections.')
   }
   const bytes = await file.arrayBuffer()

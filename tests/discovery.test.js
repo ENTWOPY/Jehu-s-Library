@@ -11,7 +11,7 @@ test('reviewed editions retain separate formats, rights evidence and manual acti
     assert.equal(item.action, 'open-source')
     assert.equal(item.rightsUrl, 'https://www.gutenberg.org/ebooks/84')
     assert.equal(item.checked, '2027-01-01')
-    assert.match(item.reason, /not yet supported/)
+    assert.match(item.reason, /imported manually/)
   }
   const pdf = reviewedEditions('10.1371/journal.pone.0330217')
   assert.equal(pdf.length, 1)

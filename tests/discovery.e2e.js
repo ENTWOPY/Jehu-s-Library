@@ -24,7 +24,7 @@ for (const engine of engines) {
     await search.fill('Frankenstein')
     await page.getByRole('button',{name:'Search free sources'}).click()
     assert.equal(await page.locator('#dialog > .source-edition').count(),3)
-    assert.match(await page.locator('#dialog').innerText(), /EPUB is not yet supported/)
+    assert.match(await page.locator('#dialog').innerText(), /EPUB text can be imported manually/)
     assert.match(await page.locator('#dialog').innerText(), /CC BY/)
     assert.equal(external.length,0)
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),false)

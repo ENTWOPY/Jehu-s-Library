@@ -3,6 +3,7 @@ import { $, escape as esc, icon, button, toast, modal, close, pref, remember } f
 import { createSpeech } from './speech.js'
 import { openPdf } from './books.js'
 import { updateBook } from './storage.js'
+import { approvedForDigest, gutenbergNotice } from './direct-download.js'
 
 let cleanup
 export function leave(){
@@ -14,6 +15,7 @@ export function read(book, position, back){
   leave()
   const {id,sections,format}=book
   const pdf=format==='PDF'
+  const source=approvedForDigest(id)
   const initial=position || book.position
   let section=initial.section, block=initial.block, original=false
   let disposed=false, documentTask, status='idle', voices=[], voiceUri=''
@@ -124,6 +126,8 @@ export function read(book, position, back){
     content.style.fontSize=font+'px'
     content.innerHTML='<div class="eyebrow">'+pageLabel+' '+(section+1)+' of '+sections.length+'</div>'+
       (!pdf?'<h1>'+esc(current.title)+'</h1>':'')+
+      (format==='EPUB'?'<p class="fine">Text-only EPUB reader. Images and original layout are not shown; original file is preserved.</p>':'')+
+      (source?'<aside class="fine">'+esc(source.licenseLabel)+' · <a href="'+esc(source.source)+'" target="_blank" rel="noopener noreferrer">Official source</a> · <a href="'+esc(source.license)+'" target="_blank" rel="noopener noreferrer">License</a>'+(source.id.startsWith('pg84-')?'<p>'+esc(gutenbergNotice)+' The full terms are also included in the retained original.</p>':'')+'</aside>':'')+
       (scan?'<p class="fine">This page has no selectable text. Read aloud is unavailable here.</p>':'')+
       (showCanvas?'<canvas aria-label="Original page"></canvas>':current.blocks.map((b,i)=>{
         const tag=({quote:'blockquote',code:'pre',h2:'h2',h3:'h3'})[b.type] || 'p'

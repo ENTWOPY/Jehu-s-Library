@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { directEdition, approvedPdfPath } from '../src/direct-download.js'
+import { directEdition, approvedFilePath, formatMime } from '../src/direct-download.js'
 const start=process.env.LIBRARY_URL||'http://localhost:4173'
 const opts=process.env.DISCOVERY_CHROMIUM_EXECUTABLE?{executablePath:process.env.DISCOVERY_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']}:{}
-for(const [id,query] of [['think-java-2','Think Java'],['engineering-math','Engineering Math']]){
- test('direct official PDF import and offline reopen: '+id,async t=>{
+for(const [id,query] of [['think-java-2','Think Java'],['engineering-math','Engineering Math'],['plos-0330217','10.1371/journal.pone.0330217'],['pg84-epub','Frankenstein'],['pg84-txt','Frankenstein']]){
+ test('direct official file import and offline reopen: '+id,async t=>{
    const book=directEdition(id)
    const browser=await chromium.launch(opts);t.after(()=>browser.close())
    const context=await browser.newContext({viewport:{width:390,height:844}})
@@ -23,15 +23,20 @@ for(const [id,query] of [['think-java-2','Think Java'],['engineering-math','Engi
    await page.getByRole('button',{name:'Search free sources'}).click()
    assert.equal(outside.length,0)
    const [response]=await Promise.all([
-     page.waitForResponse(r=>r.url()===new URL(approvedPdfPath(book),start).href,{timeout:60000}),
-     page.locator('#direct-results').getByRole('button',{name:'Add & read'}).click()
+     page.waitForResponse(r=>r.url()===new URL(approvedFilePath(book),start).href,{timeout:60000}),
+     page.locator('[data-edition="'+id+'"]').click()
    ])
    assert.equal(response.status(),200)
-   assert.equal(optional.filter(u=>u.endsWith('.pdf')).length,1)
-   assert.equal(response.headers()['content-type'].split(';')[0],'application/pdf')
+   assert.equal(optional.filter(u=>u.endsWith('.'+book.format.toLowerCase())).length,1)
+   assert.equal(response.headers()['content-type'].split(';')[0],formatMime[book.format])
    await page.locator('#reader').waitFor({timeout:120000})
-   assert.match(await page.title(),new RegExp(query,'i'))
+   assert.ok((await page.title()).startsWith(book.title))
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
    assert.equal(outside.length,0)
+   if(book.format==='EPUB'||book.format==='TXT'){
+     assert.ok((await page.locator('#page [data-block]').count())>0)
+     assert.match(await page.locator('#page').innerText(),/Project Gutenberg/)
+   }
    assert.equal(response.request().headers().cookie,undefined)
    assert.equal(popups.length,0);assert.equal(chooser.length,0)
    await context.setOffline(true)
@@ -47,7 +52,7 @@ for(const [id,query] of [['think-java-2','Think Java'],['engineering-math','Engi
    if(await page.locator('#dialog[open]').isVisible())await page.getByRole('button',{name:'Close',exact:true}).click()
    await card.getByRole('button',{name:'Open '+book.title}).click()
    await page.locator('#reader').waitFor()
-   assert.match(await page.title(),new RegExp(query,'i'))
+   assert.ok((await page.title()).startsWith(book.title))
    assert.equal(outside.length,0)
    const cached=await page.evaluate(async()=>{let urls=[];for(const key of await caches.keys()){const cache=await caches.open(key);urls.push(...(await cache.keys()).map(r=>r.url))}return urls})
    assert.ok(!cached.some(u=>u.includes('/approved-pdfs/')))
@@ -60,7 +65,7 @@ test('cancel a pending approved download without saving partial data',async t=>{
  const page=await browser.newPage()
  let release
  const gate=new Promise(resolve=>{release=resolve})
- const url=new URL(approvedPdfPath(book),start).href
+ const url=new URL(approvedFilePath(book),start).href
  await page.route(url,async route=>{await gate;await route.abort().catch(()=>{})})
  await page.goto(start)
  await page.locator('#search').fill('Think Java')

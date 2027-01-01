@@ -7,7 +7,7 @@ import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
 import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
 import { searchCatalog, safePdf, safeLicense } from './catalog.js'
-import { directMatches, directEdition, availableDirectEditions, downloadApprovedPdf } from './direct-download.js'
+import { directMatches, directEdition, availableDirectEditions, downloadApprovedFile, gutenbergNotice } from './direct-download.js'
 import { read, leave } from './reader.js'
 
 if(import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -39,7 +39,7 @@ function hero() {
     '<h1>'+esc(title)+'</h1>'+
     (last?'<p>'+esc(last.author || last.format)+' &nbsp; · &nbsp; '+Math.floor(last.progress)+'% read</p>'+
       '<button class="primary" id="resume" data-id="'+last.id+'">Resume reading '+icon('ArrowRight',18)+'</button>'
-      :'<p>Read or listen to your books, right in your browser.</p><div class="row">'+add+'<span class="hint">PDF or Markdown</span></div>')+
+      :'<p>Read or listen to your books, right in your browser.</p><div class="row">'+add+'<span class="hint">PDF, EPUB, TXT or Markdown</span></div>')+
     '</div></div>'
 }
 function collection() {
@@ -55,11 +55,11 @@ function card(b) {
   }
   const index=b.sample ?? sampleIds.indexOf(b.id)
   const art=index>=0 ? index : parseInt(b.id.slice(0,2),16)%4
-  const subtitle=index>=0 ? 'Sample essay' : b.format==='PDF'?'PDF':'Markdown'
+  const subtitle=index>=0 ? 'Sample essay' : b.format==='MD'?'Markdown':b.format
   return '<article class="book" data-id="'+b.id+'"><button class="open" aria-label="Open '+esc(b.title)+'">'+
     '<span class="cover art'+art+'"><span class="cover-title">'+esc(b.title)+'</span></span>'+
     '<span class="caption"><span class="title">'+esc(b.title)+'</span>'+
-    '<span class="details">'+esc(b.author || subtitle)+(b.lastRead?' · '+Math.floor(b.progress)+'%':'')+'</span></span></button>'+
+    '<span class="details">'+esc(b.author ? b.author+(index<0?' · '+subtitle:'') : subtitle)+(b.lastRead?' · '+Math.floor(b.progress)+'%':'')+'</span></span></button>'+
     (b.sample===undefined?'<button class="square more" title="Book options" aria-label="Options for '+esc(b.title)+'">'+icon('Ellipsis',21)+'</button>':'')+'</article>'
 }
 function showBooks(){
@@ -74,6 +74,12 @@ function showBooks(){
     (q?'No matches':'No bookmarks yet')+'</h2><p>'+(q?'Try a different search.':'Open a book and tap the bookmark to save your place.')+'</p>'+
     (q&&!bookmarks?'<button id="free-sources" class="secondary">Search free sources</button>':'')+'</div>'
   if($('#free-sources')) $('#free-sources').onclick=()=>freeSources(query)
+  // Keep shelf matches first, but explicit edition discovery remains available
+  // when another format/edition of the same title is already in the library.
+  if(q && items.length && !bookmarks){
+    shelf.insertAdjacentHTML('beforeend','<div class="empty"><button id="other-editions" class="secondary">Find other free editions</button></div>')
+    $('#other-editions').onclick=()=>freeSources(query)
+  }
   shelf.onclick=e=>{
     const el=e.target.closest('[data-id]')
     if(!el) return
@@ -93,8 +99,9 @@ function freeSources(search) {
   modal('Search free sources',
     '<p>Search for free full books by title, author, ISBN or DOI. Only public catalog chunks load from this app; search text is not sent to book providers.</p>'+
     (direct.length?'<section id="direct-results"><h3>Download inside the app</h3>'+
-      direct.map(item=>'<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc(item.author)+' · PDF · '+size(item.bytes)+' · '+item.pages+' pages</p>'+
-        '<p>CC BY-NC-SA 4.0 · '+sourceLink(item.license,'License')+' · '+sourceLink(item.source,'Official source')+'</p>'+
+      direct.map(item=>'<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc(item.author)+' · '+esc(item.format)+' · '+size(item.bytes)+(item.pages?' · '+item.pages+' pages':'')+'</p>'+
+        '<p>'+esc(item.licenseLabel)+' · '+sourceLink(item.license,'License')+' · '+sourceLink(item.source,'Official source')+'</p>'+
+        (item.id.startsWith('pg84-')?'<p class="fine">'+esc(gutenbergNotice)+'</p>':'')+
         '<button disabled class="primary direct-import" data-edition="'+esc(item.id)+'">Add &amp; read</button><p class="fine direct-status">Checking verified file…</p></article>').join('')+'</section><hr>':'')+
     '<section id="oapen-results" aria-live="polite"><p>Searching OAPEN’s open-access academic book catalog…</p></section><hr>'+
     '<h3>Many Copies · reviewed editions</h3>'+
@@ -107,7 +114,7 @@ function freeSources(search) {
       '<p>No reviewed editions match this search.</p>')+
     '<hr><p>Want to look further? Open the Project Gutenberg portion of Many Copies. This sends just the search text to that site; verify any new edition before downloading.</p>'+
     sourceLink(gutenbergSearchUrl(search),'Search Many Copies (Project Gutenberg)')+
-    '<p class="fine">Download only editions you have permission to use. PDF and Markdown files can be added manually to your private library.</p>'+
+    '<p class="fine">Download only editions you have permission to use. PDF, EPUB, TXT and Markdown files can be added manually to your private library.</p>'+
     '<button class="secondary" id="add-downloaded">Add downloaded file</button>')
   $('#add-downloaded').onclick=()=>{close();$('#files').click()}
   const directButtons=[...document.querySelectorAll('.direct-import')]
@@ -118,7 +125,7 @@ function freeSources(search) {
         if(!button.isConnected)continue
         const good=available.has(button.dataset.edition)
         button.disabled=!good
-        button.parentElement.querySelector('.direct-status').textContent=good?'Verified complete PDF · stored privately after downloading.':'Direct copy unavailable; use its official source.'
+        button.parentElement.querySelector('.direct-status').textContent=good?'Verified complete '+directEdition(button.dataset.edition).format+' · stored privately after downloading.':'Direct copy unavailable; use its official source.'
         if(good)button.onclick=()=>{request.abort();addDirectBook(button.dataset.edition).catch(showError)}
       }
     }
@@ -157,15 +164,15 @@ async function addDirectBook(id) {
   dialog.addEventListener('close',onClose,{once:true})
   $('#cancel-direct').onclick=cancel
   try {
-    const file=await downloadApprovedPdf(id,controller.signal,n=>{if($('progress'))$('progress').value=n})
+    const file=await downloadApprovedFile(id,controller.signal,n=>{if($('progress'))$('progress').value=n})
     controller.signal.throwIfAborted()
     clearTimeout(timeout)
     validateFile(file)
-    $('#loading').textContent='Preparing the verified PDF for offline reading…'
+    $('#loading').textContent='Preparing the verified '+edition.format+' for offline reading…'
     $('progress').value=0
     const parsed=await parseBook(file,n=>{if($('progress'))$('progress').value=n})
     controller.signal.throwIfAborted()
-    if(parsed.sections.length!==edition.pages)throw Error('The PDF page count does not match the reviewed edition.')
+    if(edition.pages && parsed.sections.length!==edition.pages)throw Error('The PDF page count does not match the reviewed edition.')
     $('#cancel-direct').disabled=true
     $('#loading').textContent='Saving the book privately…'
     saved=await addBook(file,parsed,{title:edition.title,author:edition.author})
@@ -248,7 +255,7 @@ async function openSample(sample) {
 function options(b) {
   modal('Book details','<form id="edit"><label>Title<input id="name" required maxlength="512" value="'+esc(b.title)+'"></label>'+
     '<label>Author<input id="author" maxlength="512" value="'+esc(b.author)+'"></label>'+
-    '<p>'+esc(b.fileName)+' · '+size(b.size)+' · '+b.sectionCount+(b.format==='MD'?' sections':' pages')+'</p>'+
+    '<p>'+esc(b.fileName)+' · '+size(b.size)+' · '+b.sectionCount+(b.format==='PDF'?' pages':' sections')+'</p>'+
     (b.warning?'<p>'+esc(b.warning)+'</p>':'')+
     '<button class="primary">Save details</button></form><hr><button class="option" id="download">'+icon('Download')+'Download original</button>'+
     '<button class="option danger" id="delete">'+icon('Trash2')+'Delete from library</button>')
@@ -261,7 +268,7 @@ function options(b) {
     try {
       const {blob}=await getBook(b.id)
       const safe=b.fileName.replace(/[\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/g,'_')
-      download(blob,/\.(md|markdown|pdf)$/i.test(safe)?safe:safe+'.'+b.format.toLowerCase())
+      download(blob,/\.(md|markdown|pdf|epub|txt)$/i.test(safe)?safe:safe+'.'+b.format.toLowerCase())
     } catch(err){showError(err)}
   }
   $('#delete').onclick=()=>{

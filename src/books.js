@@ -4,18 +4,19 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 const MiB = 1024 * 1024
 const pdfLimit = 50 * MiB
 const mdLimit = 5 * MiB
+const epubLimit = 20 * MiB
 const label = value => typeof value === 'string'
   ? value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, 512)
   : ''
 
 export function validateFile(file) {
-  const ext = file.name.match(/\.(pdf|md|markdown)$/i)?.[1].toLowerCase()
-  if (!ext) throw new Error('Choose a PDF or Markdown (.md or .markdown) file.')
+  const ext = file.name.match(/\.(pdf|md|markdown|epub|txt)$/i)?.[1].toLowerCase()
+  if (!ext) throw new Error('Choose a PDF, EPUB, TXT or Markdown (.md or .markdown) file.')
   if (!file.size) throw new Error('This file is empty.')
-  if (file.size > (ext === 'pdf' ? pdfLimit : mdLimit)) {
-    throw new Error(ext === 'pdf' ? 'PDF files must be 50 MB or smaller.' : 'Markdown files must be 5 MB or smaller.')
-  }
-  return ext === 'pdf' ? 'PDF' : 'MD'
+  const format = ['pdf','epub','txt'].includes(ext) ? ext.toUpperCase() : 'MD'
+  const limit = format === 'PDF' ? pdfLimit : format === 'EPUB' ? epubLimit : mdLimit
+  if (file.size > limit) throw new Error(format + ' files must be ' + limit / MiB + ' MB or smaller.')
+  return format
 }
 
 function timed(promise, message) {
@@ -184,6 +185,15 @@ export async function parseBook(file, onProgress = () => {}, layout = 2) {
   const fallback = label(file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ')) || 'Untitled'
   onProgress(0)
   if (format === 'PDF') return extractPdf(file, fallback, onProgress)
+  if (format === 'EPUB' || format === 'TXT') {
+    const {parseEpub,parseText} = await import('./epub.js')
+    const result = await (format === 'EPUB' ? parseEpub : parseText)(file,onProgress)
+    result.title = label(result.title) || fallback
+    result.author = label(result.author)
+    for (const section of result.sections) section.title = label(section.title) || result.title
+    onProgress(1)
+    return result
+  }
   const book = await markdown(file, fallback, layout)
   onProgress(1)
   return book

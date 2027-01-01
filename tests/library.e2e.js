@@ -77,7 +77,7 @@ for (const engine of [chromium, firefox]) {
       }
       await page.goto(url)
       await $('#search').waitFor()
-      await $('#files').setInputFiles({ name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from('unsupported') })
+      await $('#files').setInputFiles({ name: 'bad.mobi', mimeType: 'application/octet-stream', buffer: Buffer.from('unsupported') })
       await $('#dialog[open] #close').waitFor()
       assert.match(await $('#dialog').innerText(), /PDF|Markdown|unsupported/i)
       await $('#close').click()

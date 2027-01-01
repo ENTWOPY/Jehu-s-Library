@@ -1,12 +1,14 @@
 # Jehu’s Library prototype
 
-Created 2026-12-26 UTC. Updated 2026-12-28.
+Created 2026-12-26 UTC. Experimental edition branch, 2027-01-01.
+
+**This branch is not the released prototype.** See [experimental comparison and test receipt](docs/testing/2027-01-01-epub-experiment.md) and keep its origin/browser data separate when evaluating.
 
 **[2026-12-28 fixes and before/after screenshots](docs/testing/2026-12-28-reader-fixes.md)**
 
-**[Previous agent handoff](docs/agents/2026-12-27-prototype-handoff.md)** · [Open the library](https://jehu-library-reader.vercel.app/) · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
+**[Previous agent handoff](docs/agents/2026-12-27-prototype-handoff.md)** · [Open the released prototype (not this experiment)](https://jehu-library-reader.vercel.app/) · [Test receipts](docs/testing/2026-12-27-release.md) · [Phone view](docs/testing/2026-12-26-shelf-390.png)
 
-Open the same address in your regular browser each time. You can start with a sample or tap **Add books** (the **+** on small screens). Import a PDF or a UTF-8 Markdown file. Your computer can stay off while you read on your phone.
+Open the same address in your regular browser each time. You can start with a sample or tap **Add books** (the **+** on small screens). Import a PDF, text-only EPUB, UTF-8 TXT or UTF-8 Markdown file. Search the shelf and choose **Search free sources** for open catalogs. Verified official editions offer **Add & read**; other catalog entries link to their source. Your computer can stay off while you read on your phone.
 
 ## Read and listen
 
@@ -23,16 +25,16 @@ Books, bookmarks and reading progress live in this browser profile. The site hos
 
 Keep the original files. Use **Backup → Export backup** regularly. The unencrypted `.jehu` file contains your books and reading data. Transfer it privately and use **Backup → Restore from backup** on another device. Restore adds missing books and skips exact duplicates, including their saved places. It does not merge progress between devices.
 
-Import limits are 50 MiB and 1,500 pages for PDF, 5 MiB for Markdown. Backups support up to 500 books, 512 MiB of original files and 4 MiB of reading data. Very complex files may hit additional safety limits.
+Import limits are 50 MiB and 1,500 pages for PDF, 20 MiB compressed EPUB (80 MiB bounded expansion; text-only, no DRM), 5 MiB for Markdown and TXT. Backups support up to 500 books, 512 MiB of original files and 4 MiB of reading data. Very complex files may hit additional safety limits.
 
 ## Project handoff
 
-Continue on `prototype/browser-reader`. Keep the prototype off `main`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
+For this experiment, continue on `codex/library-direct-import-epub-experiment`, preserving the audited baseline at `codex/manycopies-source-2027-01-01`. Keep the prototype off `main`. The playback experiment has its own branch and site. See [AGENTS.md](AGENTS.md) for collaboration rules. The older project plan describes longer-term goals.
 
 ```text
 Vercel serves static app files
                ↓
-Browser → PDF.js or Markdown parser → local book storage
+Browser → PDF.js or inert text parser → local book storage
                ↓                            ↕
         Original PDF page           Text reader and bookmarks
                                             ↓

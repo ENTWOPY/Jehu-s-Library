@@ -8,7 +8,7 @@ const start=process.env.LIBRARY_URL||'http://localhost:4173'
 const opts=process.env.DISCOVERY_CHROMIUM_EXECUTABLE?{executablePath:process.env.DISCOVERY_CHROMIUM_EXECUTABLE,args:['--no-sandbox','--disable-dev-shm-usage']}:{}
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 const expected={pdf:'c9534d54e5d16ae5ebe82304e33e7cee405e64d30d687344b2de12ee79885944',txt:'2b97b7f8aad508649481d8dd4f6b54f9b965ddb3ba634e9151c815f537b49e42',epub:'b6e688812023020349c0ea0810d1932709c56ce8d34a53cc966922da445ddcd1'}
-test('source result actions accurately distinguish direct import from external PDF and unsupported formats',async t=>{
+test('source result actions accurately distinguish direct import from external PDF and supported manual formats',async t=>{
   const browser=await chromium.launch(opts);t.after(()=>browser.close())
   const page=await browser.newPage({viewport:{width:390,height:844}})
   await page.goto(start)
@@ -28,14 +28,14 @@ test('source result actions accurately distinguish direct import from external P
   await page.getByRole('button',{name:'Search free sources'}).click()
   const reviewed=page.locator('#dialog > .source-edition')
   assert.equal(await reviewed.count(),3)
-  assert.match(await reviewed.nth(0).innerText(),/TXT is not yet supported/)
-  assert.match(await reviewed.nth(1).innerText(),/EPUB is not yet supported/)
+  assert.match(await reviewed.nth(0).innerText(),/TXT can be imported manually/)
+  assert.match(await reviewed.nth(1).innerText(),/EPUB text can be imported manually/)
   assert.equal(await reviewed.nth(2).getByRole('link',{name:'Open source'}).getAttribute('href'),'https://manycopies.org/library/?q=10.1371%2Fjournal.pone.0330217')
   assert.equal(await reviewed.nth(2).getByRole('link',{name:'Open source'}).getAttribute('target'),'_blank')
   assert.equal(await reviewed.getByRole('button',{name:'Add & read'}).count(),0)
   assert.equal(await page.getByRole('link',{name:'Search Many Copies (Project Gutenberg)'}).getAttribute('href'),'https://manycopies.org/library/?q=Frankenstein&source=gutenberg')
 })
-test('actual Many Copies open PDF imports unchanged and reopens offline; TXT and EPUB cannot import',{
+test('actual Many Copies open PDF imports unchanged and reopens offline; TXT and EPUB also import',{
   skip: !process.env.AUDIT_MANYCOPIES_PDF||!process.env.AUDIT_GUTENBERG_TXT||!process.env.AUDIT_GUTENBERG_EPUB
 },async t=>{
   const pdf=await readFile(process.env.AUDIT_MANYCOPIES_PDF)
@@ -54,11 +54,10 @@ test('actual Many Copies open PDF imports unchanged and reopens offline; TXT and
   await discover()
   const [wrong]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Add downloaded file'}).click()])
   await wrong.setFiles([{name:'Frankenstein.txt',mimeType:'text/plain',buffer:txt},{name:'Frankenstein.epub',mimeType:'application/epub+zip',buffer:epub}])
-  await page.getByText('0 books added',{exact:true}).waitFor()
-  assert.match(await page.locator('#dialog').innerText(),/Frankenstein.txt.*Choose a PDF or Markdown/s)
-  assert.match(await page.locator('#dialog').innerText(),/Frankenstein.epub.*Choose a PDF or Markdown/s)
+  await page.getByText('2 books added',{exact:true}).waitFor()
   await page.getByRole('button',{name:'Close',exact:true}).click()
-  await discover()
+  await page.locator('#search').fill('10.1371/journal.pone.0330217')
+  await page.getByRole('button',{name:'Search free sources'}).click()
   const [right]=await Promise.all([page.waitForEvent('filechooser'),page.getByRole('button',{name:'Add downloaded file'}).click()])
   await right.setFiles({name:'PMC12412986.pdf',mimeType:'application/pdf',buffer:pdf})
   const card=page.locator('.book').filter({hasText:'Frankenstein, thematic analysis'})
