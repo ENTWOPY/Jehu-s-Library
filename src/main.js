@@ -7,6 +7,7 @@ import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
 import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
 import { searchCatalog, safePdf, safeLicense } from './catalog.js'
+import { directMatches, directEdition, availableDirectEditions, downloadApprovedPdf } from './direct-download.js'
 import { read, leave } from './reader.js'
 
 if(import.meta.env.PROD && 'serviceWorker' in navigator) {
@@ -88,8 +89,13 @@ function sourceLink(url,label) {
 function freeSources(search) {
   const matches=reviewedEditions(search)
   const request=new AbortController()
+  const direct=directMatches(search)
   modal('Search free sources',
     '<p>Search for free full books by title, author, ISBN or DOI. Only public catalog chunks load from this app; search text is not sent to book providers.</p>'+
+    (direct.length?'<section id="direct-results"><h3>Download inside the app</h3>'+
+      direct.map(item=>'<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc(item.author)+' · PDF · '+size(item.bytes)+' · '+item.pages+' pages</p>'+
+        '<p>CC BY-NC-SA 4.0 · '+sourceLink(item.license,'License')+' · '+sourceLink(item.source,'Official source')+'</p>'+
+        '<button disabled class="primary direct-import" data-edition="'+esc(item.id)+'">Add &amp; read</button><p class="fine direct-status">Checking verified file…</p></article>').join('')+'</section><hr>':'')+
     '<section id="oapen-results" aria-live="polite"><p>Searching OAPEN’s open-access academic book catalog…</p></section><hr>'+
     '<h3>Many Copies · reviewed editions</h3>'+
     '<p class="fine">Only individually reviewed editions are listed here. The wider archive contains works with uncertain permissions. No automatic downloading is enabled.</p>'+
@@ -104,6 +110,20 @@ function freeSources(search) {
     '<p class="fine">Download only editions you have permission to use. PDF and Markdown files can be added manually to your private library.</p>'+
     '<button class="secondary" id="add-downloaded">Add downloaded file</button>')
   $('#add-downloaded').onclick=()=>{close();$('#files').click()}
+  const directButtons=[...document.querySelectorAll('.direct-import')]
+  if(directButtons.length){
+    const activate=available=>{
+      if(request.signal.aborted)return
+      for(const button of directButtons){
+        if(!button.isConnected)continue
+        const good=available.has(button.dataset.edition)
+        button.disabled=!good
+        button.parentElement.querySelector('.direct-status').textContent=good?'Verified complete PDF · stored privately after downloading.':'Direct copy unavailable; use its official source.'
+        if(good)button.onclick=()=>{request.abort();addDirectBook(button.dataset.edition).catch(showError)}
+      }
+    }
+    availableDirectEditions(request.signal).then(activate).catch(()=>activate(new Set()))
+  }
   const results=$('#oapen-results')
   const dialog=$('#dialog')
   dialog.addEventListener('close',()=>request.abort(),{once:true})
@@ -121,6 +141,48 @@ function freeSources(search) {
   }).catch(()=>{
     if(results.isConnected&&!request.signal.aborted)results.textContent='OAPEN catalog is unavailable right now (offline or not built). Your local books and reviewed Many Copies entries still work.'
   })
+}
+async function addDirectBook(id) {
+  if(busy)return
+  const edition=directEdition(id)
+  if(!edition)return
+  busy=true
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(new Error('The download timed out.')),120000)
+  let saved=null
+  modal('Adding '+edition.title,'<p id="loading">Downloading '+esc(size(edition.bytes))+' of the verified official edition…</p><progress max="1" value="0"></progress><button id="cancel-direct" class="secondary">Cancel</button>',true)
+  const dialog=$('#dialog')
+  const cancel=()=>{controller.abort();if($('#loading'))$('#loading').textContent='Cancelling…';if($('#cancel-direct'))$('#cancel-direct').disabled=true}
+  const onClose=()=>controller.abort()
+  dialog.addEventListener('close',onClose,{once:true})
+  $('#cancel-direct').onclick=cancel
+  try {
+    const file=await downloadApprovedPdf(id,controller.signal,n=>{if($('progress'))$('progress').value=n})
+    controller.signal.throwIfAborted()
+    clearTimeout(timeout)
+    validateFile(file)
+    $('#loading').textContent='Preparing the verified PDF for offline reading…'
+    $('progress').value=0
+    const parsed=await parseBook(file,n=>{if($('progress'))$('progress').value=n})
+    controller.signal.throwIfAborted()
+    if(parsed.sections.length!==edition.pages)throw Error('The PDF page count does not match the reviewed edition.')
+    $('#cancel-direct').disabled=true
+    $('#loading').textContent='Saving the book privately…'
+    saved=await addBook(file,parsed,{title:edition.title,author:edition.author})
+  }catch(e){
+    if(controller.signal.aborted){close();toast(controller.signal.reason?.message==='The download timed out.'?'Download timed out. No partial book was saved.':'Download cancelled. No partial book was saved.')}
+    else showError(e)
+  }finally{
+    clearTimeout(timeout)
+    dialog.removeEventListener('close',onClose)
+    busy=false
+  }
+  if(saved){
+    close();query='';bookmarks=sampleMode=false
+    await home()
+    toast(saved.duplicate?'Already in your library.':'Added for offline reading.')
+    await openBook(saved.book.id)
+  }
 }
 function paint() {
   document.title='Jehu’s Library'
