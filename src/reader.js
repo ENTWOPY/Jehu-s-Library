@@ -45,7 +45,13 @@ export function read(book, position, back){
   function save(extra={}){
     const progress=finished ? 100 : Math.floor(100*(counts[section]+block)/counts.at(-1))
     $('#progress').style.width=progress+'%'
-    updateBook(id,{position:{section,block},progress,lastRead:Date.now(),...extra}).then(result=>{
+    const fields={position:{section,block},progress,lastRead:Date.now(),...extra}
+    if(book.demo){
+      book.position=fields.position;book.progress=progress;book.lastRead=fields.lastRead
+      book.saveDemo?.({position:book.position,progress:book.progress,lastRead:book.lastRead,bookmarks:book.bookmarks})
+      return
+    }
+    updateBook(id,fields).then(result=>{
       if(disposed)return
       if(result?.syncPending&&!notifiedPending){notifiedPending=true;toast('Reading position saved on this device; cloud sync pending.')}
       else if(!result?.syncPending)notifiedPending=false
@@ -131,6 +137,7 @@ export function read(book, position, back){
     content.style.fontSize=font+'px'
     content.innerHTML='<div class="eyebrow">'+pageLabel+' '+(section+1)+' of '+sections.length+'</div>'+
       (!pdf?'<h1>'+esc(current.title)+'</h1>':'')+
+      (book.demo?'<p class="fine">Sample reader · Progress stays in this tab. No cloud book is added.</p>':'')+
       (format==='EPUB'?'<p class="fine">Text-only EPUB reader. Images and original layout are not shown; original file is preserved.</p>':'')+
       (source?'<aside class="fine">'+esc(source.licenseLabel)+' · <a href="'+esc(source.source)+'" target="_blank" rel="noopener noreferrer">Official source</a> · <a href="'+esc(source.license)+'" target="_blank" rel="noopener noreferrer">License</a>'+(source.id.startsWith('pg84-')?'<p>'+esc(gutenbergNotice)+' The full terms are also included in the retained original.</p>':'')+'</aside>':'')+
       (scan?'<p class="fine">This page has no selectable text. Read aloud is unavailable here.</p>':'')+
