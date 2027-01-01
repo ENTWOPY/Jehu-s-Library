@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { chromium } from 'playwright'
 import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { pdfFixture } from './fixtures.js'
 const start=process.env.LIBRARY_URL||'http://127.0.0.1:4201'
 const endpoint='http://127.0.0.1:4202'
 const key='sb_publishable_local_test_only'
@@ -14,7 +16,7 @@ const token=(id)=>[Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString
 const tokens=new Map([[token(owner),owner],[token(other),other]])
 const user=(id,email)=>({id,aud:'authenticated',role:'authenticated',email,app_metadata:{provider:'email',providers:['email']},user_metadata:{},created_at:new Date().toISOString(),is_anonymous:false})
 function serverFixture(){
- const rows=new Map(),objects=new Map(),counts={upload:0,download:0,source:0},fail={upload:false,metadata:false}
+ const rows=new Map(),objects=new Map(),counts={upload:0,download:0,source:0},fail={upload:false,metadata:false,stallShelf:false}
  const server=createServer(async(req,res)=>{
   const url=new URL(req.url,endpoint),path=url.pathname,method=req.method
   res.setHeader('access-control-allow-origin','*')
@@ -35,11 +37,34 @@ function serverFixture(){
   const uid=tokens.get((req.headers.authorization||'').replace('Bearer ',''))
   if(!uid){out(401,{message:'Unauthenticated'});return}
   if(path==='/auth/v1/logout'){res.writeHead(204);res.end();return}
+  if(path==='/rest/v1/rpc/jehu_library_update_book'&&method==='POST'){
+   const {p_user_id,p_id,p_patch,p_action_at:at,p_action_id:action}=JSON.parse(body.toString())
+   if(p_user_id!==uid){out(403,{message:"Owner mismatch"});return}
+   const row=rows.get(uid+'/'+p_id)
+   if(!row){out(200,[]);return}
+   const wins=(stamp,id)=>at>(stamp||0)||at===(stamp||0)&&action>(id||'')
+   if(p_patch.position&&wins(row.reading_action_at,row.reading_action_id)){
+     row.position=p_patch.position;row.progress=p_patch.progress;row.last_read=at;row.reading_action_at=at;row.reading_action_id=action
+   }
+   for(const field of ['title','author'])if(p_patch[field]!==undefined&&wins(row[field+'_action_at'],row[field+'_action_id'])){
+     row[field]=p_patch[field];row[field+'_action_at']=at;row[field+'_action_id']=action
+   }
+   if(Array.isArray(p_patch.bookmark_changes)){
+     row.bookmark_state??={}
+     for(const mark of p_patch.bookmark_changes){
+       const k=mark.section+'/'+mark.block,old=row.bookmark_state[k]
+       if(wins(old?.at,old?.id))row.bookmark_state[k]={at,id:action,label:mark.label,remove:mark.remove}
+     }
+     row.bookmarks=Object.entries(row.bookmark_state).filter(([,v])=>!v.remove).map(([k,v])=>{const [section,block]=k.split('/').map(Number);return{section,block,label:v.label}})
+   }
+   out(200,[row]);return
+  }
   if(path==='/rest/v1/library_books'){
    const target=url.searchParams.get('user_id')?.replace('eq.',''),id=url.searchParams.get('id')?.replace('eq.','')
    if(target&&target!==uid){out(200,[]);return}
    const itemKey=uid+'/'+id
    if(method==='GET'){
+    if(fail.stallShelf){setTimeout(()=>{if(!res.destroyed)out(503,{message:'Injected unavailable shelf'})},11000).unref();return}
     const values=[...rows.values()].filter(r=>r.user_id===uid&&(!id||r.id===id));out(200,values);return
    }
    if(method==='POST'){
@@ -129,10 +154,19 @@ test('cloud-first UI: sign in, save once, second device reads, explicit offline 
  await p.getByRole('button',{name:'Back to library'}).click()
  const saved=await select(p);assert.equal(await saved.innerText(),'Read saved copy');await saved.click()
  await p.locator('#reader').waitFor();assert.equal(f.counts.source,beforeSource+1);assert.equal(f.counts.upload,1)
+ await p.locator('#next').click();await p.locator('#page [data-block="1"]').click();await p.getByRole('button',{name:'Bookmark this passage'}).click()
+ await p.reload();await p.locator('#reader').waitFor();assert.match(await p.locator('#location').innerText(),/^2\s*\//);assert.equal(await p.locator('#mark').getAttribute('aria-pressed'),'true')
+ await p.getByRole('button',{name:'Back to library'}).click()
+ await p.reload();await p.locator('.book[data-id="'+digest+'"] .open').click()
+ await p.locator('#reader').waitFor();assert.match(await p.locator('#location').innerText(),/^2\s*\//)
+ assert.equal(await p.locator('#page [data-block="1"]').getAttribute('class'),'chosen')
+ assert.equal(await p.locator('#mark').getAttribute('aria-pressed'),'true')
  await p.getByRole('button',{name:'Back to library'}).click()
  const two=await device('owner@example.invalid'),p2=two.page
  const card=p2.locator('.book[data-id="'+digest+'"]')
  await card.locator('.open').click();await p2.locator('#reader').waitFor()
+ assert.match(await p2.locator('#location').innerText(),/^2\s*\//)
+ assert.equal(await p2.locator('#mark').getAttribute('aria-pressed'),'true')
  await assertNoDeviceBook(p2);await p2.getByRole('button',{name:'Back to library'}).click()
  await p2.evaluate(()=>{window.originalPut=IDBObjectStore.prototype.put;IDBObjectStore.prototype.put=function(...args){if(this.name==='pins')throw new DOMException('Injected offline quota','QuotaExceededError');return window.originalPut.apply(this,args)}})
  await card.locator('.more').click();await p2.getByRole('button',{name:'Save for offline'}).click()
@@ -142,7 +176,27 @@ test('cloud-first UI: sign in, save once, second device reads, explicit offline 
  await p2.getByText('Saved for offline on this device.').waitFor()
  await p2.getByText('Reader shell ready offline').waitFor()
  await two.ctx.setOffline(true);await p2.reload();await card.locator('.open').click()
- await p2.locator('#reader').waitFor();await p2.getByRole('button',{name:'Back to library'}).click()
+ await p2.locator('#reader').waitFor();assert.match(await p2.locator('#location').innerText(),/^2\s*\//)
+ await p2.locator('#next').click();await p2.getByRole('button',{name:'Bookmark this passage'}).click()
+ await p2.getByRole('button',{name:'Back to library'}).click();await p2.reload();await card.locator('.open').click()
+ await p2.locator('#reader').waitFor();assert.match(await p2.locator('#location').innerText(),/^3\s*\//)
+ assert.equal(await p2.locator('#mark').getAttribute('aria-pressed'),'true')
+ await p2.getByRole('button',{name:'Back to library'}).click()
+ const onlineCard=p.locator('.book[data-id="'+digest+'"]')
+ await onlineCard.locator('.open').click();await p.locator('#reader').waitFor();await p.locator('#prev').click()
+ await p.getByRole('button',{name:'Back to library'}).click()
+ assert.equal(f.rows.get(owner+'/'+digest).position.section,0)
+ await two.ctx.setOffline(false);await p2.reload();await card.locator('.open').click()
+ await p2.locator('#reader').waitFor();assert.match(await p2.locator('#location').innerText(),/^1\s*\//)
+ assert.equal(f.rows.get(owner+'/'+digest).position.section,0)
+ assert.ok(f.rows.get(owner+'/'+digest).bookmarks.some(m=>m.section===2))
+ await p2.getByRole('button',{name:'Back to library'}).click()
+ // A newer offline movement, even to a lower section, synchronizes on reconnect.
+ await two.ctx.setOffline(true);await p2.reload();await card.locator('.open').click();await p2.locator('#reader').waitFor()
+ await p2.locator('#next').click();await p2.getByRole('button',{name:'Back to library'}).click()
+ await two.ctx.setOffline(false);await p2.reload();await card.locator('.open').click();await p2.locator('#reader').waitFor()
+ assert.match(await p2.locator('#location').innerText(),/^2\s*\//);assert.equal(f.rows.get(owner+'/'+digest).position.section,1)
+ await p2.getByRole('button',{name:'Back to library'}).click();await two.ctx.setOffline(true)
  await card.locator('.more').click();await p2.getByRole('button',{name:'Remove offline copy'}).click()
  await p2.getByText('Offline copy removed; cloud book kept.').waitFor();await assertNoDeviceBook(p2)
  assert.equal(f.rows.size,1);assert.equal(f.objects.size,1)
@@ -163,6 +217,53 @@ test('cloud-first UI: sign in, save once, second device reads, explicit offline 
  await old.locator('.more').click();await p2.getByRole('button',{name:'Remove old local copy'}).click()
  await p2.getByRole('button',{name:'Verify cloud and remove local'}).click();await p2.getByText('Old device copy removed.').waitFor()
  await assertNoDeviceBook(p2);assert.equal(f.rows.size,2);assert.equal(f.objects.size,2)
+ // Multiple formats and independent book positions through the real cloud UI.
+ const pdf=pdfFixture(),md=Buffer.from('# QA Markdown\n\n## Chapter One\n\nFirst text.\n\n## Chapter Two\n\nSecond text.\n\nAnother passage.'),
+   epub=await readFile(new URL('../public/approved-pdfs/b6e688812023020349c0ea0810d1932709c56ce8d34a53cc966922da445ddcd1.epub',import.meta.url))
+ const extra=[{name:'QA.pdf',mimeType:'application/pdf',buffer:pdf},{name:'QA Markdown.md',mimeType:'text/markdown',buffer:md},{name:'QA.epub',mimeType:'application/epub+zip',buffer:epub}]
+ const extras=extra.map(x=>createHash('sha256').update(x.buffer).digest('hex'))
+ await p2.locator('#files').setInputFiles(extra)
+ for(const id of extras)await p2.locator('.book[data-id="'+id+'"]').waitFor()
+ if(await p2.locator('#dialog[open]').isVisible())await p2.getByRole('button',{name:'Close',exact:true}).click()
+ for(const [i,id] of extras.entries()){
+   await p2.locator('.book[data-id="'+id+'"] .open').click();await p2.locator('#reader').waitFor()
+   for(let n=0;n<(i===2?3:1);n++)await p2.locator('#next').click()
+   const count=await p2.locator('#page [data-block]').count()
+   if(count>1)await p2.locator('#page [data-block="1"]').click()
+   await p2.getByRole('button',{name:'Bookmark this passage'}).click()
+   await p2.getByRole('button',{name:'Back to library'}).click()
+ }
+ await assertNoDeviceBook(p2)
+ await p.reload()
+ for(const [i,id] of extras.entries()){
+   await p.locator('.book[data-id="'+id+'"] .open').click();await p.locator('#reader').waitFor()
+   assert.match(await p.locator('#location').innerText(),i===0?/^Page 2\s*\//:i===1?/^2\s*\//:/^4\s*\//)
+   assert.equal(await p.locator('#mark').getAttribute('aria-pressed'),'true')
+   await p.getByRole('button',{name:'Back to library'}).click()
+ }
+ await p.locator('.book[data-id="'+digest+'"] .open').click();await p.locator('#reader').waitFor()
+ assert.match(await p.locator('#location').innerText(),/^2\s*\//)
+ await p.getByRole('button',{name:'Back to library'}).click()
+ // Keep an owner-specific offline pin, then sign out and switch accounts on
+ // the very SAME browser profile. Neither signed-out nor other-owner shelf may show it.
+ await p2.locator('.book[data-id="'+digest+'"] .more').click()
+ await p2.getByRole('button',{name:'Save for offline'}).click()
+ await p2.getByText('Saved for offline on this device.').waitFor()
+ // A Wi-Fi connection may stay nominally online although Supabase is unavailable.
+ f.fail.stallShelf=true;const started=Date.now()
+ await p2.reload();await p2.locator('.book[data-id="'+digest+'"] .open').click();await p2.locator('#reader').waitFor()
+ assert.ok(Date.now()-started<10000,'pinned reader must not wait for all cloud retries')
+ await p2.getByRole('button',{name:'Back to library'}).click()
+ f.fail.stallShelf=false
+ await p2.getByRole('button',{name:'Cloud account'}).click();await p2.getByRole('button',{name:'Sign out',exact:true}).click()
+ await p2.getByText('Sign in to your cloud account to add books.').waitFor()
+ assert.equal(await p2.locator('.book[data-id="'+digest+'"]').count(),0)
+ await p2.getByRole('button',{name:'Cloud account'}).click();await p2.locator('#email').fill('other@example.invalid');await p2.locator('#password').fill('test-password')
+ await p2.getByRole('button',{name:'Sign in',exact:true}).click();await p2.getByText('Cloud library connected.',{exact:false}).waitFor()
+ assert.equal(await p2.locator('.book[data-id="'+digest+'"]').count(),0)
+ await two.ctx.setOffline(true);await p2.reload();await p2.locator('#shelf').waitFor()
+ assert.equal(await p2.locator('.book[data-id="'+digest+'"]').count(),0)
+ await two.ctx.setOffline(false)
  const three=await device('other@example.invalid');assert.equal(await three.page.locator('.book[data-id="'+digest+'"]').count(),0)
  const denied=await fetch(endpoint+'/storage/v1/object/authenticated/jehu-books/'+owner+'/'+digest,{headers:{apikey:key,authorization:'Bearer '+[...tokens].find(([,v])=>v===other)[0]}})
  assert.equal(denied.status,403)

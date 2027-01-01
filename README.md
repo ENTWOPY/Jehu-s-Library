@@ -2,7 +2,7 @@
 
 Created 2026-12-26 UTC. Cloud-first experimental branch, 2027-01-01.
 
-**This branch is not the released prototype. It requires a configured private Supabase test project to save cloud books.** See [experimental comparison and test receipt](docs/testing/2027-01-01-epub-experiment.md) and keep its origin/browser data separate when evaluating. See [cloud-first setup and verification](docs/testing/2027-01-01-cloud-first.md).
+**This branch is not the released prototype. It requires a configured private Supabase test project to save cloud books.** See [experimental comparison and test receipt](docs/testing/2027-01-01-epub-experiment.md) and keep its origin/browser data separate when evaluating. See [cloud-first setup and verification](docs/testing/2027-01-01-cloud-first.md) and [reading continuity/private-release checklist](docs/testing/2027-01-01-reading-continuity.md).
 
 **[2026-12-28 fixes and before/after screenshots](docs/testing/2026-12-28-reader-fixes.md)**
 

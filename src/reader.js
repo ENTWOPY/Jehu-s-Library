@@ -17,7 +17,7 @@ export function read(book, position, back){
   const pdf=format==='PDF'
   const source=approvedForDigest(id)
   const initial=position || book.position
-  let section=initial.section, block=initial.block, original=false
+  let section=initial.section, block=initial.block, original=pdf&&pref('pdf-original-'+id,'false')==='true'
   let disposed=false, documentTask, status='idle', voices=[], voiceUri=''
   let font=Math.min(32,Math.max(16,Number(pref('text-size','21'))||21))
   let theme=pref('paper','light'), speed=Number(pref('speed','1'))||1
@@ -41,10 +41,15 @@ export function read(book, position, back){
   const content=$('#page')
   const counts=[0]
   for(const s of sections)counts.push(counts.at(-1)+Math.max(1,s.blocks.length))
+  let notifiedPending=false
   function save(extra={}){
     const progress=finished ? 100 : Math.floor(100*(counts[section]+block)/counts.at(-1))
     $('#progress').style.width=progress+'%'
-    updateBook(id,{position:{section,block},progress,lastRead:Date.now(),...extra}).catch(e=>toast(e.message))
+    updateBook(id,{position:{section,block},progress,lastRead:Date.now(),...extra}).then(result=>{
+      if(disposed)return
+      if(result?.syncPending&&!notifiedPending){notifiedPending=true;toast('Reading position saved on this device; cloud sync pending.')}
+      else if(!result?.syncPending)notifiedPending=false
+    }).catch(e=>toast(e.message))
   }
   function displayVoice(){
     $('#voice').innerHTML=icon('Volume2')+speed+'×'
@@ -97,7 +102,7 @@ export function read(book, position, back){
     const label=current.title+(current.blocks[block]?' · '+current.blocks[block].text.slice(0,160):'')
     book.bookmarks=removing?book.bookmarks.filter(m=>!isMarked(m)):[{section,block,label},...book.bookmarks]
     markState()
-    save({bookmarks:book.bookmarks})
+    save({bookmarks:book.bookmarks,bookmarkChanges:[{section,block,label,remove:removing}]})
     toast(removing?'Bookmark removed':'Bookmark saved')
   }
   async function renderOriginal(canvas,s) {
@@ -110,7 +115,7 @@ export function read(book, position, back){
       if(canvas.isConnected)canvas.replaceWith('Unable to display the original page. '+e.message)
     }
   }
-  function draw() {
+  function draw(persist=true) {
     const current=sections[section]
     const scan=!current.blocks.length
     const showCanvas=pdf && (original||scan)
@@ -144,7 +149,7 @@ export function read(book, position, back){
     }
     window.scrollTo(0,0)
     if(block){focusPassage(true);content.querySelector('[data-block="'+block+'"]')?.classList.add('chosen')}
-    markState();highlight();save()
+    markState();highlight();if(persist)save()
   }
   function move(s,b=0,keepPlaying=true) {
     const play=keepPlaying && status==='playing'
@@ -155,7 +160,7 @@ export function read(book, position, back){
   }
   $('#prev').onclick=()=>move(section-1)
   $('#next').onclick=()=>move(section+1)
-  if(pdf)$('#original').onclick=()=>{speech.stop();original=!original;draw()}
+  if(pdf)$('#original').onclick=()=>{speech.stop();original=!original;remember('pdf-original-'+id,String(original));draw(false)}
   content.onclick=e=>{
     const item=e.target.closest('[data-block]')
     if(!item||getSelection()?.toString())return
@@ -274,5 +279,7 @@ export function read(book, position, back){
     }
   }
   $('#voice').onclick=voiceMenu
-  draw()
+  // Reopening an existing resume point is not a new movement. In particular,
+  // stale offline pins must not overwrite a newer cross-device position simply on open.
+  draw((!book.lastRead&&!book.pinned)||!!position)
 }

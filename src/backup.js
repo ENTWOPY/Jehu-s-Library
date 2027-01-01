@@ -78,7 +78,7 @@ async function unpack(backup) {
     check(validateFile(file) === row.format)
     // Positions use section and block numbers. Older exports lack a layout
     // field and must be parsed with the same boundaries that created them.
-    check(row.layout === undefined || row.layout === 1 || row.layout === 2)
+    check(row.layout === undefined || row.layout === 1 || row.layout === 2 || (row.layout === 3 && ['EPUB','TXT'].includes(row.format)))
     row.layout ??= 1
     offset += row.size
     // Never accept untrusted pre-parsed sections or serialized files.

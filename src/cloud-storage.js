@@ -7,6 +7,7 @@ const TABLE = 'library_books'
 const BUCKET = 'jehu-books'
 const SHA = /^[a-f0-9]{64}$/
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
+const ZERO_ACTION = '00000000-0000-0000-0000-000000000000'
 const MIB = 1024 * 1024
 const LIMITS = { PDF: 50 * MIB, EPUB: 20 * MIB, TXT: 5 * MIB, MD: 5 * MIB }
 const TYPES = { PDF: 'application/pdf', EPUB: 'application/epub+zip', TXT: 'text/plain', MD: 'text/markdown' }
@@ -58,9 +59,29 @@ function decode(row, owner) {
     addedAt:timestamp(row.added_at,0), lastRead:timestamp(row.last_read,0),
     position:location(row.position,row.block_counts) || {section:0,block:0}, progress:Number.isFinite(row.progress)?clamp(row.progress,100):0,
     bookmarks:[], warning:clean(row.warning,2048), sectionCount:row.section_count, blockCounts:row.block_counts,
-    ...(row.format==='MD' ? { layout: [1,2].includes(row.layout) ? row.layout : 2 } : {})
+    readingActionAt:timestamp(row.reading_action_at,timestamp(row.last_read,0)), readingActionId:UUID.test(row.reading_action_id)?row.reading_action_id:ZERO_ACTION,
+    titleActionAt:timestamp(row.title_action_at,0), titleActionId:UUID.test(row.title_action_id)?row.title_action_id:ZERO_ACTION,
+    authorActionAt:timestamp(row.author_action_at,0), authorActionId:UUID.test(row.author_action_id)?row.author_action_id:ZERO_ACTION,
+    updatedAt:typeof row.updated_at==='string'?row.updated_at:null,
+    ...(row.format==='MD' ? { layout: [1,2].includes(row.layout) ? row.layout : 2 }
+      : ['EPUB','TXT'].includes(row.format)?{layout:[1,2,3].includes(row.layout)?row.layout:1}:{})
   }
   meta.bookmarks = edits(meta,{bookmarks:Array.isArray(row.bookmarks)?row.bookmarks:[]}).bookmarks
+  // Keep bounded operation clocks (not book content) for conflict-safe optimistic
+  // overlays on an offline pin. Legacy/test rows missing state seed known marks.
+  const state=row.bookmark_state
+  meta.bookmarkState={}
+  if(state===undefined||state===null) {
+    for(const mark of meta.bookmarks)meta.bookmarkState[mark.section+'/'+mark.block]={at:meta.lastRead,id:ZERO_ACTION,label:mark.label,remove:false}
+  } else {
+    if(typeof state!=='object'||Array.isArray(state)||Object.keys(state).length>10000)throw new Error('Cloud bookmark metadata is invalid.')
+    for(const [key,value] of Object.entries(state)){
+      if(!/^\d{1,5}\/\d{1,6}$/.test(key)||!value||timestamp(value.at,-1)<0||!UUID.test(value.id)||typeof value.remove!=='boolean'||typeof value.label!=='string'||value.label.length>512)throw new Error('Cloud bookmark metadata is invalid.')
+      const [section,block]=key.split('/').map(Number),mark=location({section,block},meta.blockCounts)
+      if(!mark||mark.section!==section||mark.block!==block||key!==section+'/'+block)throw new Error('Cloud bookmark metadata is invalid.')
+      meta.bookmarkState[key]={at:value.at,id:value.id,label:clean(value.label,512),remove:value.remove}
+    }
+  }
   return meta
 }
 function visible({ blockCounts, ...meta }) { return meta }
@@ -191,7 +212,7 @@ export function createCloudStore({ url, key, client, parseBook } = {}) {
     if(counts.length>10000 || counts.reduce((sum,n)=>sum+n,0)>100000) throw new Error('Book has too many sections or passages.')
     const base={
       user_id:uid,id,title:clean(parsed.title,512)||clean(filename,512)||'Untitled',author:clean(parsed.author,512),
-      format,file_name:filename,size:file.size,layout:format==='MD'?(parsed.layout??2):null,
+      format,file_name:filename,size:file.size,layout:format==='MD'?(parsed.layout??2):['EPUB','TXT'].includes(format)?(parsed.layout??3):null,
       added_at:timestamp(extras.addedAt,now),last_read:0,position:{section:0,block:0},progress:0,bookmarks:[],
       warning:clean(parsed.warning,2048),section_count:counts.length,block_counts:counts
     }
@@ -221,18 +242,59 @@ export function createCloudStore({ url, key, client, parseBook } = {}) {
     return {book:visible(decode(data,uid)),duplicate:false}
   }
   const pending=new Map()
-  async function updateBook(id,partial) {
+  let lastGeneratedAt=0
+  // Capture order at invocation, not when network/queue happens. Callers writing
+  // offline outbox entries pass the original immutable action stamp on every retry.
+  function actionStamp(action) {
+    if(action!==undefined) {
+      if(!Number.isSafeInteger(action?.actionAt)||action.actionAt<0||
+        action.actionAt>Date.now()+300000||!UUID.test(action.actionId))
+        throw new Error('Invalid action timestamp or identifier. Check the device clock.')
+      return {actionAt:action.actionAt,actionId:action.actionId.toLowerCase()}
+    }
+    lastGeneratedAt=Math.max(Date.now(),lastGeneratedAt+1)
+    return {actionAt:lastGeneratedAt,actionId:crypto.randomUUID()}
+  }
+  function rpcPatch(old,partial,stamp) {
+    const patch=edits(old,partial)
+    delete patch.bookmarks
+    if(Object.hasOwn(partial,'lastRead')||Object.hasOwn(partial,'progress')||Object.hasOwn(partial,'position')){
+      if(!Object.hasOwn(patch,'progress')||!Object.hasOwn(patch,'position'))
+        throw new Error('Cloud reading actions require a complete position and progress.')
+      patch.last_read=stamp.actionAt
+    }
+    if(Array.isArray(partial.bookmarks)&&!Array.isArray(partial.bookmarkChanges))
+      throw new Error('Cloud bookmark changes need a targeted add or remove action.')
+    if(Array.isArray(partial.bookmarkChanges)) {
+      if(partial.bookmarkChanges.length>500) throw new Error('Too many bookmark changes in one action.')
+      const seen=new Set()
+      patch.bookmark_changes=partial.bookmarkChanges.map(item=>{
+        const mark=location(item,old.blockCounts)
+        if(!mark || mark.section!==item.section || mark.block!==item.block || typeof item.remove!=='boolean')
+          throw new Error('Invalid bookmark position or action.')
+        const k=mark.section+'/'+mark.block
+        if(seen.has(k)) throw new Error('Multiple actions for one bookmark in the same update.')
+        seen.add(k)
+        return {...mark,label:item.remove?'':clean(item.label,512)||'Section '+(mark.section+1),remove:item.remove}
+      })
+    }
+    return patch
+  }
+  async function updateBook(id,partial,action) {
+    const stamp=actionStamp(action), payload=structuredClone(partial)
     const uid=await owner(), k=`${uid}/${validId(id)}`
     const prior=pending.get(k)||Promise.resolve()
     const current=prior.catch(()=>{}).then(async()=>{
       await checkOwner(uid)
       const old=await row(uid,id)
       if(!old) throw new Error('Book no longer in this library.')
-      const patch=edits(old,partial)
+      const patch=rpcPatch(old,payload,stamp)
       if(!Object.keys(patch).length) return visible(old)
       await checkOwner(uid)
-      const {data,error}=await table().update(patch).eq('user_id',uid).eq('id',id).select('*').maybeSingle()
-      errorResponse(error,'Unable to save cloud reading details. Check your connection and retry.')
+      const {data,error}=await client.rpc('jehu_library_update_book',{
+        p_user_id:uid,p_id:id,p_patch:patch,p_action_at:stamp.actionAt,p_action_id:stamp.actionId
+      }).maybeSingle()
+      errorResponse(error,'Unable to save cloud reading details. Check your connection, device clock and bookmark limits, then retry.')
       await checkOwner(uid)
       if(!data) throw new Error('Book no longer in this library.')
       return visible(decode(data,uid))
@@ -241,17 +303,10 @@ export function createCloudStore({ url, key, client, parseBook } = {}) {
     try{return await current}finally{if(pending.get(k)===current)pending.delete(k)}
   }
   async function deleteBook(id) {
-    const uid=await owner();validId(id)
-    // Removing the shelf row first avoids an advertised missing book on transfer
-    // failure. Retry the same id after a failed cleanup to remove the orphan.
-    const {error}=await table().delete().eq('user_id',uid).eq('id',id)
-    errorResponse(error,'Unable to remove the cloud shelf entry. Try again.')
-    await checkOwner(uid)
-    // A concurrent add may have restored metadata; never remove its bytes.
-    if(await row(uid,id)) throw new Error('Book changed on another device. Refresh your shelf and retry.')
-    const result=await storage().remove([objectKey(uid,id)])
-    errorResponse(result.error,'Book removed from the cloud shelf, but original cleanup failed. Retry deletion to finish.')
-    await checkOwner(uid)
+    await owner();validId(id)
+    // Database metadata and object storage have no common transaction. Do not
+    // expose deletion until a tombstone/cleanup protocol closes concurrent add races.
+    throw new Error('Cloud deletion is not available yet. You may remove an offline copy separately.')
   }
   async function signIn(email,password) {
     requireClient()

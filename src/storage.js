@@ -153,7 +153,7 @@ export async function addBook(file, parsed, extras = {}) {
   const row = {
     id, title: clean(parsed.title, 512) || clean(file.name, 512) || 'Untitled',
     author: clean(parsed.author, 512), format: parsed.format,
-    ...(parsed.format === 'MD' ? { layout: parsed.layout ?? 1 } : {}),
+    ...(['MD','EPUB','TXT'].includes(parsed.format) ? { layout: parsed.layout ?? 1 } : {}),
     fileName: safeFileName(file.name, parsed.format),
     size: bytes.byteLength, addedAt: timestamp(extras.addedAt, Date.now()), lastRead: 0,
     position: { section: 0, block: 0 }, progress: 0, bookmarks: [],

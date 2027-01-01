@@ -180,21 +180,21 @@ async function extractPdf(file, fallback, onProgress) {
   }
 }
 
-export async function parseBook(file, onProgress = () => {}, layout = 2) {
+export async function parseBook(file, onProgress = () => {}, layout) {
   const format = validateFile(file)
   const fallback = label(file.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ')) || 'Untitled'
   onProgress(0)
   if (format === 'PDF') return extractPdf(file, fallback, onProgress)
   if (format === 'EPUB' || format === 'TXT') {
     const {parseEpub,parseText} = await import('./epub.js')
-    const result = await (format === 'EPUB' ? parseEpub : parseText)(file,onProgress)
+    const result = await (format === 'EPUB' ? parseEpub : parseText)(file,onProgress,layout??3)
     result.title = label(result.title) || fallback
     result.author = label(result.author)
     for (const section of result.sections) section.title = label(section.title) || result.title
     onProgress(1)
     return result
   }
-  const book = await markdown(file, fallback, layout)
+  const book = await markdown(file, fallback, layout??2)
   onProgress(1)
   return book
 }

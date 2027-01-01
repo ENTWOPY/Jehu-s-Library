@@ -6,6 +6,9 @@ const TOTAL_LIMIT = 80 * 1024 * 1024
 const XML_LIMIT = 5 * 1024 * 1024
 const CHAR_LIMIT = 8000000
 const BLOCK_LIMIT = 100000
+export const REFLOW_LAYOUT = 3
+const SECTION_BLOCK_LIMIT = 200
+const SECTION_CHAR_LIMIT = 80000
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 const fail = message => { throw new Error(message) }
 const badZip = () => fail('Invalid or unsupported EPUB archive.')
@@ -147,7 +150,17 @@ const skipped = new Set(['head', 'script', 'style', 'noscript', 'iframe', 'objec
   'canvas', 'audio', 'video', 'img', 'picture', 'source', 'input', 'button', 'form', 'template', 'link', 'meta'])
 const boundaries = new Set(['p','div','section','article','header','footer','aside','main','nav',
   'li','dt','dd','blockquote','pre','table','tr','td','th','h1','h2','h3','h4','h5','h6','br','hr','figcaption'])
-function budget() {
+function checkedLayout(layout) {
+  if (![1, 2, REFLOW_LAYOUT].includes(layout)) fail('Unsupported EPUB/TXT reading layout.')
+  return layout
+}
+function safeCut(text, n) {
+  const left = text.charCodeAt(n - 1), right = text.charCodeAt(n)
+  return left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff ? n - 1 : n
+}
+// Layout 1 and its alias 2 retain the historical section/block coordinates.
+// Never change their output: existing shelves/backups depend on those numbers.
+function budget(layout) {
   let chars = 0, blocks = 0
   return (text, dest) => {
     let remaining = text.trim()
@@ -157,6 +170,7 @@ function budget() {
         const space = remaining.lastIndexOf(' ', n)
         if (space > n / 2) n = space
       }
+      if (layout === REFLOW_LAYOUT) n = safeCut(remaining, n)
       const part = remaining.slice(0, n)
       chars += part.length
       if (chars > CHAR_LIMIT || ++blocks > BLOCK_LIMIT) fail('Book contains too much text. Try splitting it.')
@@ -164,6 +178,29 @@ function budget() {
       remaining = remaining.slice(n).trimStart()
     }
   }
+}
+function boundedSections(sections, layout) {
+  if (layout !== REFLOW_LAYOUT) return sections
+  const result = []
+  for (const section of sections) {
+    let blocks = [], chars = 0, part = 1
+    const flush = () => {
+      if (!blocks.length) return
+      const suffix = part === 1 ? '' : ' (continued ' + part + ')'
+      const cut = safeCut(section.title, Math.min(section.title.length, 512 - suffix.length))
+      result.push({ title: section.title.slice(0, cut) + suffix, blocks })
+      blocks = []
+      chars = 0
+      part++
+    }
+    for (const block of section.blocks) {
+      if (blocks.length && (blocks.length >= SECTION_BLOCK_LIMIT || chars + block.text.length > SECTION_CHAR_LIMIT)) flush()
+      blocks.push(block)
+      chars += block.text.length
+    }
+    flush()
+  }
+  return result
 }
 function chapter(doc, fallback, push) {
   const body = first(doc, XHTML, 'body')
@@ -189,7 +226,8 @@ function chapter(doc, fallback, push) {
   return { title: label(heading || first(doc, XHTML, 'title')?.textContent) || fallback, blocks }
 }
 
-export async function parseEpub(file, onProgress = () => {}) {
+export async function parseEpub(file, onProgress = () => {}, layout = REFLOW_LAYOUT) {
+  checkedLayout(layout)
   onProgress(0)
   const archive = await openEpubArchive(file)
   const container = parseXml(await archive.read('META-INF/container.xml'), CONTAINER, 'container')
@@ -210,7 +248,7 @@ export async function parseEpub(file, onProgress = () => {}) {
   }
   const order = all(spine, OPF, 'itemref')
   if (!order.length || order.length > 1500) badZip()
-  const sections = [], seen = new Set(), push = budget()
+  const sections = [], seen = new Set(), push = budget(layout)
   for (const ref of order) {
     const item = items.get(ref.getAttribute('idref'))
     if (!item) badZip()
@@ -225,11 +263,12 @@ export async function parseEpub(file, onProgress = () => {}) {
     onProgress((order.indexOf(ref) + 1) / order.length)
   }
   if (!sections.length) fail('No readable text found in this EPUB.')
-  return { format: 'EPUB', title, author, sections,
+  return { format: 'EPUB', title, author, layout, sections: boundedSections(sections, layout),
     warning: 'Text-only EPUB reading. Images, original page layout, styles and interactive content are not displayed.' }
 }
 
-export async function parseText(file, onProgress = () => {}) {
+export async function parseText(file, onProgress = () => {}, layout = REFLOW_LAYOUT) {
+  checkedLayout(layout)
   onProgress(0)
   if (!file.size || file.size > TXT_LIMIT) fail('TXT files must be 5 MB or smaller.')
   let text
@@ -237,7 +276,7 @@ export async function parseText(file, onProgress = () => {}) {
     text = utf8.decode(await file.arrayBuffer()).replace(/\r\n?/g, '\n')
     if (/[\x00-\x08\x0b\x0e-\x1f\x7f]/.test(text) || /^\s*%PDF-/.test(text)) throw Error()
   } catch { fail('Choose a TXT file saved as UTF-8 plain text.') }
-  const title = filename(file), sections = [], push = budget()
+  const title = filename(file), sections = [], push = budget(layout)
   let section = { title, blocks: [] }, count = 0
   for (const paragraph of text.split(/\n\s*\n+/)) {
     const value = paragraph.replace(/\s+/g, ' ').trim()
@@ -253,5 +292,5 @@ export async function parseText(file, onProgress = () => {}) {
   if (section.blocks.length) sections.push(section)
   if (!sections.length) fail('No readable text found in this TXT file.')
   onProgress(1)
-  return { format: 'TXT', title, author: '', sections }
+  return { format: 'TXT', title, author: '', layout, sections: boundedSections(sections, layout) }
 }

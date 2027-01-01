@@ -2,7 +2,7 @@
 import './styles.css'
 import { $, escape as esc, icon, button, toast, modal, close, showError, download, pref, remember } from './ui.js'
 import { parseBook, validateFile } from './books.js'
-import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook, getMetadata, initLibrary, libraryState, signIn, signOut, requireCloud, saveOffline, removeOffline, migrateLocal, removeLegacyCopy, clearRecent, localMode } from './library-store.js'
+import { listBooks, addBook, updateBook, deleteBook, hashFile, getBook, getMetadata, initLibrary, libraryState, signIn, signOut, requireCloud, saveOffline, removeOffline, migrateLocal, removeLegacyCopy, clearRecent, localMode, flushPending } from './library-store.js'
 import { createBackup, restoreBackup } from './backup.js'
 import { samples } from './samples.js'
 import { reviewedEditions, gutenbergSearchUrl } from './discovery.js'
@@ -217,8 +217,9 @@ function paint() {
     (imported&&!bookmarks?'<button id="samples">'+(sampleMode?'My books':'Sample books')+'</button>':'')+'</footer></main>'
   if(!localMode){
     const state=libraryState()
-    const status=!state.configured?'Cloud setup required: configure your Supabase project.':state.owner&&state.offline?'Offline mode: your pinned books are on this device.':!state.session?'Sign in to your cloud account to add books.':state.cloudUnavailable?'Cloud unavailable. Only explicitly saved offline books and legacy local copies are available.':'Cloud library connected. Books stay in the cloud unless you choose Save for offline.'
-    app.querySelector('main').insertAdjacentHTML('afterbegin','<p id="cloud-status" class="fine">'+esc(status)+'</p>')
+    const status=!state.configured?'Cloud setup required: configure your Supabase project.':state.owner&&(state.offline||state.cloudUnavailable)?'Cloud unavailable. Your pinned books are available on this device.':!state.session?'Sign in to your cloud account to add books.':state.cloudUnavailable?'Cloud unavailable. Only explicitly saved offline books and legacy local copies are available.':'Cloud library connected. Books stay in the cloud unless you choose Save for offline.'+(state.pendingSync?' Reading changes pending sync.':'')
+    app.querySelector('main').insertAdjacentHTML('afterbegin','<p id="cloud-status" class="fine">'+esc(status)+(state.cloudUnavailable&&!state.offline?' <button class="secondary" id="retry-cloud">Retry cloud</button>':'')+'</p>')
+    if($('#retry-cloud'))$('#retry-cloud').onclick=()=>initLibrary().then(home).catch(showError)
     $('#account').onclick=accountMenu
   }
   if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -247,20 +248,20 @@ async function home() {
   paint()
   scrollTo(0,0)
 }
-async function openBook(id,pos) {
+async function openBook(id,pos,replace=false) {
   if(busy)return
   busy=true
   try {
     const book=await getBook(id)
     if(!book)throw Error('This book is no longer available.')
-    history.pushState({reading:true},'','#read')
+    history[replace?'replaceState':'pushState']({reading:true,id,owner:libraryState().owner},'','#read')
     read(book,pos,()=>history.back())
   } catch(e) {showError(e)}
   finally {busy=false}
 }
 window.onpopstate=()=>{clearRecent();close();home().catch(showError)}
 window.addEventListener('jehu-account-changed',()=>{if($('#reader')){leave();history.replaceState(null,'',location.pathname);home().catch(showError)}else if(!$('#dialog').open)home().catch(showError)})
-window.addEventListener('online',()=>{if(!$('#reader')&&!$('#dialog').open)home().catch(showError)})
+window.addEventListener('online',()=>{flushPending().catch(()=>{});if(!$('#reader')&&!$('#dialog').open)home().catch(showError)})
 window.addEventListener('offline',()=>{if(!$('#reader')&&!$('#dialog').open)home().catch(showError)})
 async function openSample(sample) {
   if(busy)return
@@ -388,5 +389,12 @@ window.ondrop=e=>{
   if(!$('#dialog').open)handleFiles(Array.from(e.dataTransfer.files)).catch(showError)
 }
 history.scrollRestoration='manual'
-if(location.hash) history.replaceState(null,'',location.pathname)
-initLibrary().then(home).catch(e=>{paint();showError(e)})
+const resumeOnReload=location.hash==='#read'&&history.state?.reading?history.state:null
+async function start(){
+  await initLibrary();await home()
+  const state=libraryState()
+  if(resumeOnReload&&resumeOnReload.owner===state.owner&&books.some(b=>b.id===resumeOnReload.id)){
+    await openBook(resumeOnReload.id,undefined,true)
+  }else if(location.hash)history.replaceState(null,'',location.pathname)
+}
+start().catch(e=>{paint();showError(e)})

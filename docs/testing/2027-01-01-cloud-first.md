@@ -5,6 +5,8 @@
 and audited baseline branches remain unchanged. No deployment, production
 database, user account, billing change or real hosted migration was performed.
 
+**Updated continuation:** [Reading continuity and private-release checklist](2027-01-01-reading-continuity.md) supersedes the offline-progress limitation described in this historical receipt.
+
 ## User-facing flow and scope
 
 - Sign in with the owner's pre-existing email/password account. No signup UI.
