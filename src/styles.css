@@ -190,3 +190,5 @@ body:has(#reader) #toast:not(:empty){bottom:calc(102px + env(safe-area-inset-bot
 .source-edition p {margin:8px 0 12px}
 .source-link {color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .source-link:focus-visible {outline:2px solid currentColor;outline-offset:4px}
+
+.online-discovery{margin:16px 0 0}.online-discovery p{margin:8px 0 0}.online-discovery + .hero{margin-top:16px}#online-form{display:grid;gap:12px}#online-query{width:100%;font-size:16px}

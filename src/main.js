@@ -105,13 +105,23 @@ function showBooks(){
 function sourceLink(url,label) {
   return '<a class="source-link" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+'</a>'
 }
+function onlineSearch(initial='') {
+  modal('Search books online','<p>Find free full books in OAPEN and individually verified editions. Searching works without a cloud account.</p>'+
+    '<form id="online-form"><label for="online-query">Online catalog search</label><input id="online-query" type="search" required minlength="2" placeholder="Title, author, ISBN or DOI" value="'+esc(initial)+'"><button class="primary" type="submit">Search catalog</button></form>')
+  $('#online-form').onsubmit=e=>{
+    e.preventDefault()
+    const text=$('#online-query').value.trim()
+    if(text.length>=2)freeSources(text)
+  }
+}
 function freeSources(search) {
   const matches=reviewedEditions(search)
   const request=new AbortController()
   const direct=directMatches(search)
   modal('Search free sources',
+    '<p>Online results for <strong>'+esc(search)+'</strong> <button class="secondary" id="change-query">New search</button></p>'+
     '<p>Search for free full books by title, author, ISBN or DOI. Only public catalog chunks load from this app; search text is not sent to book providers.</p>'+
-    (direct.length?'<section id="direct-results"><h3>Save to library</h3>'+
+    (direct.length?'<section id="direct-results"><h3>Verified complete editions</h3>'+
       direct.map(item=>'<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc(item.author)+' · '+esc(item.format)+' · '+size(item.bytes)+(item.pages?' · '+item.pages+' pages':'')+'</p>'+
         '<p>'+esc(item.licenseLabel)+' · '+sourceLink(item.license,'License')+' · '+sourceLink(item.source,'Official source')+'</p>'+
         (item.id.startsWith('pg84-')?'<p class="fine">'+esc(gutenbergNotice)+'</p>':'')+
@@ -129,6 +139,7 @@ function freeSources(search) {
     sourceLink(gutenbergSearchUrl(search),'Search Many Copies (Project Gutenberg)')+
     '<p class="fine">Download only editions you have permission to use. PDF, EPUB, TXT and Markdown files can be added manually to your private library.</p>'+
     '<button class="secondary" id="add-downloaded"'+(canAdd()?'':' disabled')+'>Add downloaded file</button>')
+  $('#change-query').onclick=()=>{request.abort();onlineSearch(search)}
   $('#add-downloaded').onclick=()=>{try{requireCloud();close();$('#files').click()}catch(e){showError(e)}}
   const directButtons=[...document.querySelectorAll('.direct-import')]
   if(directButtons.length){
@@ -160,7 +171,7 @@ function freeSources(search) {
       '<article class="source-edition"><strong>'+esc(item.title)+'</strong><p>'+esc([item.author,item.publisher,item.year].filter(Boolean).join(' · '))+' · PDF</p>'+
       '<p>Full-text open access listed by OAPEN · '+sourceLink(safeLicense(item.license),'Edition license')+'</p>'+
       sourceLink('https://library.oapen.org/handle/'+item.handle,'Edition details')+' · '+sourceLink(safePdf(item.pdf,item.handle),'Open free PDF')+
-      '<p class="fine">Download the original, then use Add downloaded file below. No automatic download.</p></article>').join(''):
+      '<p class="fine">'+(canAdd()?'Download the original, then use Add downloaded file below.':'Cloud setup/sign-in required to save a downloaded book.')+' No verified direct download from this provider.</p></article>').join(''):
       '<p>No full-book matches in the current OAPEN catalog. Try a shorter title, author or ISBN. Not every book or manual has a free edition.</p>')
   }).catch(()=>{
     if(results.isConnected&&!request.signal.aborted)results.textContent='OAPEN catalog is unavailable right now (offline or not built). Your local books and reviewed Many Copies entries still work.'
@@ -227,9 +238,9 @@ function paint() {
   document.title='Jehu’s Library'
   const imported=books.some(b=>!sampleIds.includes(b.id))
   const title=bookmarks?'Bookmarks':sampleMode||!imported?'Sample books':'My books'
-  app.innerHTML=header()+'<main class="wrap">'+(bookmarks?'':hero())+
+  app.innerHTML=header()+'<main class="wrap">'+(bookmarks?'':'<section class="online-discovery"><button id="online-entry" class="primary">'+icon('Search',20)+' Search books online</button><p class="fine">Explore free online editions, separately from your shelf. '+(canAdd()?'Save supported editions directly.':'Browse and preview verified editions without signing in; saving requires cloud setup.')+'</p></section>'+hero())+
     '<div class="toolbar row spread"><h2>'+title+' <span id="count"></span></h2>'+
-    '<div class="row tools"><label class="search">'+icon('Search',18)+'<input id="search" type="search" placeholder="Search '+(bookmarks?'bookmarks':'books')+'" aria-label="Search '+(bookmarks?'bookmarks':'books')+'" value="'+esc(query)+'"></label>'+
+    '<div class="row tools"><label class="search">'+icon('Search',18)+'<input id="search" type="search" placeholder="Search '+(bookmarks?'bookmarks':'books on shelf')+'" aria-label="Search '+(bookmarks?'bookmarks':'books on shelf')+'" value="'+esc(query)+'"></label>'+
     '<label class="sort" title="Sort books">'+icon('ArrowUpDown',19)+'<select id="sort" aria-label="Sort books"><option value="recent">Recent</option><option value="title">Title A to Z</option><option value="new">Newest first</option></select></label>'+
     (bookmarks?'':'<div class="view row">'+button('grid','LayoutGrid','Grid view','aria-pressed="'+grid+'"')+button('list','List','List view','aria-pressed="'+!grid+'"')+'</div>')+
     '</div></div><section id="shelf" aria-label="'+title+'"></section>'+
@@ -253,6 +264,7 @@ function paint() {
   if($('#resume')) $('#resume').onclick=e=>openBook(e.currentTarget.dataset.id)
   $('#backup').onclick=backupMenu
   document.querySelectorAll('.add').forEach(b=>b.onclick=()=>{try{requireCloud();$('#files').click()}catch(e){showError(e)}})
+  if($('#online-entry'))$('#online-entry').onclick=()=>onlineSearch()
   $('#search').oninput=e=>{query=e.target.value;showBooks()}
   $('#sort').value=sorting
   $('#sort').onchange=e=>{sorting=e.target.value;showBooks()}
