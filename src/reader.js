@@ -36,7 +36,7 @@ export function read(book, position, back){
     '<button id="location" title="Contents"></button>'+button('next','ChevronRight','Next '+pageLabel.toLowerCase())+'</div>'+
     '<div class="row playback"><button class="primary" id="play"></button>'+
     '<button class="secondary" id="voice" title="Voice and speed" aria-label="Voice and speed"></button></div>'+
-    '</div></div></div>'
+    '</div><p id="speech-status" role="status" class="speech-status" hidden></p></div></div>'
   $('#back').onclick=back
   const content=$('#page')
   const counts=[0]
@@ -81,6 +81,11 @@ export function read(book, position, back){
     const box=item.getBoundingClientRect()
     if(force || box.top<65 || box.bottom>innerHeight-115) item.scrollIntoView({block:'start'})
   }
+  function speechStatus(message=''){
+    const el=$('#speech-status')
+    if(!el||disposed)return
+    el.textContent=message;el.hidden=!message
+  }
   const speech=createSpeech({
     onChange(value){if(disposed)return;status=value;playLabel();highlight()},
     onVoices(values){voices=values;if(!disposed && $('#dialog[open] #voices'))populate()},
@@ -91,16 +96,18 @@ export function read(book, position, back){
       if(render)draw()
       else {markState();highlight();focusPassage();save()}
     },
-    onError:toast
+    onStart(){speechStatus()},
+    onError(message){speechStatus(message);toast(message)}
   })
   speech.setRate(speed)
   speech.load(sections)
   playLabel()
   displayVoice()
   $('#play').onclick=()=>{
+    speechStatus()
     if(status==='playing')speech.pause()
-    else if(status==='paused')speech.resume()
-    else {releaseChosen();speech.play(section,block)}
+    else if(status==='paused'){speechStatus('Starting speech…');speech.resume()}
+    else {speechStatus('Starting speech…');releaseChosen();speech.play(section,block)}
   }
   $('#mark').onclick=()=>{
     const removing=book.bookmarks.some(isMarked)
@@ -267,12 +274,13 @@ export function read(book, position, back){
     $('#voices').innerHTML='<option value="">Automatic · local voices only</option>'+voices.map(v=>
       '<option value="'+esc(v.voiceURI)+'">'+esc(v.name)+' ('+esc(v.lang)+')'+(v.localService?'':' · online')+'</option>').join('')
     $('#voices').value=voiceUri
+    $('#voice-count').textContent=voices.filter(v=>v.localService).length+' local device voices · '+voices.filter(v=>!v.localService).length+' online voices.'
   }
   function setVoice(value){voiceUri=value;speech.setVoice(value);close()}
   function voiceMenu(){
     modal('Voice and speed','<label>Speaking voice<select id="voices"></select></label><label>Speed<select id="rate">'+
       [0.5,0.75,1,1.25,1.5,1.75,2].map(n=>'<option value="'+n+'">'+n+'×</option>').join('')+'</select></label>'+
-      '<p>Local voices use your device. Online voices can send text to their provider. Your browser controls which voices are available.</p>')
+      '<p id="voice-count" class="fine"></p><p>Local voices use your device. Online voices can send text to their provider. Your browser controls which voices are available.</p>')
     populate()
     $('#rate').value=String(speed)
     $('#rate').onchange=e=>{speed=+e.target.value;speech.setRate(speed);remember('speed',speed);displayVoice()}

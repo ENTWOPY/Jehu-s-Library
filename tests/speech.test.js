@@ -107,7 +107,7 @@ test('voice changes appear asynchronously, failure returns to idle and destructi
   api.destroy();
   synth.dispatchEvent(new Event('voiceschanged'));
   api.play();
-  assert.equal(lists.length, 2);
+  assert.equal(lists.length, 3);
   assert.equal(spoken.length, 1);
 });
 
@@ -146,4 +146,16 @@ test('empty pages and a failed speech engine keep the reader usable', t => {
   api.play();
   assert.equal(spoken[0].text, 'Code example. See the text.');
   api.stop();
+});
+
+test('refresh voice inventory on trusted play even when browser silently updates an initially nonempty list', async t => {
+  const { api, synth, spoken, errors } = fixture(t, [remote]);
+  await Promise.resolve();
+  // Some browser speech engines populate device voices without a voiceschanged event.
+  synth.getVoices = () => [remote, local];
+  api.load(sections(['Private text']));
+  api.play();
+  assert.equal(spoken.length, 1);
+  assert.equal(spoken[0].voice, local);
+  assert.deepEqual(errors, []);
 });

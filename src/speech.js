@@ -33,7 +33,7 @@ function phrases(block) {
   return result;
 }
 
-export function createSpeech({ onChange, onPosition, onError, onVoices }) {
+export function createSpeech({ onChange, onPosition, onError, onVoices, onStart }) {
   // Reading must still work in browsers that restrict access to speech.
   let synth, Utterance;
   try {
@@ -116,7 +116,7 @@ export function createSpeech({ onChange, onPosition, onError, onVoices }) {
       item.rate = rate;
       current = item;
       item.onstart = () => {
-        if (item === current) clearTimeout(timer);
+        if (item === current) { clearTimeout(timer); onStart?.(); }
       };
       item.onerror = event => {
         if (item !== current) return;
@@ -148,7 +148,7 @@ export function createSpeech({ onChange, onPosition, onError, onVoices }) {
     cancel();
     section = Number.isInteger(sectionIndex) && sectionIndex >= 0 ? sectionIndex : 0;
     block = Number.isInteger(blockIndex) && blockIndex >= 0 ? blockIndex : 0;
-    if (!voices.length) refreshVoices();
+    refreshVoices();
     if (!findBlock()) return fail('No readable text from here. Try another section.');
     speak();
   }
@@ -167,7 +167,7 @@ export function createSpeech({ onChange, onPosition, onError, onVoices }) {
     stop,
     // Some mobile engines implement native pause as cancel. Replay just the current phrase.
     pause() { if (state === 'playing') { cancel(); change('paused'); } },
-    resume() { if (state === 'paused') speak(); },
+    resume() { if (state === 'paused') { refreshVoices(); speak(); } },
     setRate(value) {
       const next = Number(value);
       if (!Number.isFinite(next) || next <= 0 || next === rate) return;
